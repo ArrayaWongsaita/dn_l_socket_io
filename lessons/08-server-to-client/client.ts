@@ -1,0 +1,29 @@
+import type { Socket } from 'socket.io-client';
+import type { HelloReply, Welcome } from './server.ts';
+
+// บท 08: Server ส่งหา Client (ฝั่ง client)
+//
+// ฝึก: socket.on, socket.off (หรือ socket.once)
+//
+// server ส่ง event มาเมื่อไหร่ก็ได้ ฝั่ง client ต้อง "ฟัง" ไว้ด้วย socket.on(ชื่อ event, ฟังก์ชัน)
+// event ที่มาถึงตอนยังไม่มีใครฟังจะหายไปเลย ไม่มีใครเก็บไว้ให้: จึงฟังก่อน แล้วค่อยต่อ (หรือค่อย emit)
+// เลิกฟังด้วย socket.off(ชื่อ event, ฟังก์ชันตัวเดิม) ส่วน socket.once ฟังครั้งเดียวแล้วถอดตัวเองออก
+//
+// ตัวอย่าง: ฟัง 'welcome' แล้วคืนฟังก์ชันไว้เลิกฟัง (เขียนเสร็จแล้ว)
+//   socket.on('welcome', onWelcome);   ภายหลัง: socket.off('welcome', onWelcome);
+export function listenWelcome(socket: Socket, show: (welcome: Welcome) => void): () => void {
+  const onWelcome = (welcome: Welcome) => show(welcome);
+  socket.on('welcome', onWelcome);
+  return () => {
+    socket.off('welcome', onWelcome);
+  };
+}
+
+// ข้อ 3: ส่ง event 'hello' พร้อม { name } แล้วคืน Promise ที่ได้ข้อมูลของ 'hello:reply' ตัวถัดไปที่ server ส่งกลับมา
+// แนวทาง: ใน new Promise ให้ฟัง 'hello:reply' ก่อนแล้วค่อย emit; ได้คำตอบแล้วต้องเลิกฟัง (off ด้วยฟังก์ชันเดิมแบบตัวอย่าง หรือใช้ once)
+export function sayHello(socket: Socket, name: string): Promise<HelloReply> {
+  return new Promise((resolve) => {
+    socket.once('hello:reply', resolve);
+    socket.emit('hello', { name });
+  });
+}
