@@ -6,7 +6,7 @@
 ## สิ่งที่ต้องมี
 
 - Node.js 22.12 ขึ้นไป และ pnpm 12
-- Docker (ใช้แค่ตั้งแต่บท 16 สำหรับ Postgres)
+- PostgreSQL ที่ติดตั้งในเครื่อง (ใช้แค่ตั้งแต่บท 16) เช่น Postgres.app, Homebrew หรือตัวติดตั้งจาก postgresql.org
 
 ## เริ่มต้น
 
@@ -101,8 +101,9 @@ git stash pop
 
 ## ก่อนบท 16: ฐานข้อมูล
 
+เปิด Postgres ในเครื่อง แล้วแก้ `DATABASE_URL` ใน `.env` ให้เป็น user และรหัสผ่านของเครื่องคุณ (ฐานข้อมูล `socket_io_basic` ไม่ต้องสร้างเอง)
+
 ```bash
-docker compose up -d     # Postgres ที่พอร์ต 5434
-pnpm db:migrate          # สร้างตาราง
+pnpm db:migrate          # สร้างฐานข้อมูล socket_io_basic และตาราง
 pnpm db:seed             # ผู้ใช้ Alice, Bob, Carol, Dave และห้อง General, Random, Tech
 ```
