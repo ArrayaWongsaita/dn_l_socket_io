@@ -21,7 +21,7 @@ export function exercises(checkFileUrl: string, exerciseFiles: string[]) {
   const files = exerciseFiles.map((name) => join(folder, name));
   return (n: number, name: string, check: () => Promise<void> | void) => {
     const title = `ข้อ ${n}: ${name}`;
-    if (pending(files, n)) it.skip(`${title} (ยังไม่ได้ทำ: ลบ todo(${n}) แล้วเขียนคำตอบ)`, check);
+    if (pending(files, n)) it.skip(`${title} (ยังไม่ทำ)`, check);
     else it(title, check);
   };
 }
