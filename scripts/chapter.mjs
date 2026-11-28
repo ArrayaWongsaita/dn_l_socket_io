@@ -13,7 +13,7 @@ if (!arg) {
 }
 
 if (arg === 'all') {
-  const code = run('pnpm', ['exec', 'vitest', 'run', '--reporter=verbose', '--passWithNoTests', 'lessons']);
+  const code = run('pnpm', ['exec', 'vitest', 'run', '--reporter=tree', '--passWithNoTests', 'lessons']);
   process.exit(code || run('pnpm', ['typecheck']));
 }
 
@@ -23,4 +23,4 @@ if (!folder) {
   console.error(`ไม่พบบท ${nn} ในโฟลเดอร์ lessons/`);
   process.exit(1);
 }
-process.exit(run('pnpm', ['exec', 'vitest', 'run', '--reporter=verbose', `lessons/${folder}/`]));
+process.exit(run('pnpm', ['exec', 'vitest', 'run', '--reporter=tree', `lessons/${folder}/`]));
