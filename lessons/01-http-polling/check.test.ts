@@ -1,8 +1,8 @@
 // check ของบท 01 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 01
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { exercises, sleep, startLesson } from '../../kit/check.js';
-import { fetchNotice, fetchStats, postNotice, startPolling } from './client.js';
-import Lesson01Module, { NoticeBoard, type Notice } from './server.js';
+import { exercises, sleep, startLesson } from '../../kit/check.ts';
+import { fetchNotice, fetchStats, postNotice, startPolling } from './client.ts';
+import Lesson01Module, { NoticeBoard, type Notice } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;

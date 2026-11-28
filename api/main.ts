@@ -1,8 +1,8 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
-import { loadLessonModules } from './lessons.js';
+import { AppModule } from './app.module.ts';
+import { loadLessonModules } from './lessons.ts';
 
 async function bootstrap() {
   const lessons = await loadLessonModules();

@@ -4,7 +4,7 @@ import { Module } from '@nestjs/common';
 import { SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import { WebSocket, WebSocketServer } from 'ws';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { connectTo, startLesson } from '../kit/check.js';
+import { connectTo, startLesson } from '../kit/check.ts';
 
 @WebSocketGateway({ namespace: 'setup' })
 class SetupGateway {
@@ -45,6 +45,6 @@ it('ws (WebSocket ดิบ): ส่งข้อความแล้วได�
 });
 
 it('Prisma client ถูกสร้างแล้ว (pnpm install รัน prisma generate ให้)', async () => {
-  const { PrismaService } = await import('../api/prisma-service/prisma.service.js');
+  const { PrismaService } = await import('../api/prisma-service/prisma.service.ts');
   expect(typeof PrismaService).toBe('function');
 });

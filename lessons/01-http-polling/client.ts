@@ -1,4 +1,4 @@
-import type { Notice, Stats } from './server.js';
+import type { Notice, Stats } from './server.ts';
 
 // บท 01: HTTP กับ polling (ฝั่ง client)
 //

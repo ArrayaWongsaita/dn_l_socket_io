@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useLog } from "@/lib/log";
-import { fetchStats, postNotice, startPolling } from "./client";
-import type { Notice, Stats } from "./server";
+import { fetchStats, postNotice, startPolling } from "./client.ts";
+import type { Notice, Stats } from "./server.ts";
 
 // บท 01: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // เปิดสองแท็บ: เขียนประกาศในแท็บหนึ่ง แล้วดูว่าอีกแท็บเห็นช้าแค่ไหน และถามไปกี่ครั้งกว่าจะได้ของใหม่
