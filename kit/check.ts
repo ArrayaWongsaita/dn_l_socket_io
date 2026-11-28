@@ -8,9 +8,9 @@ import { Test } from '@nestjs/testing';
 import { io, type Socket } from 'socket.io-client';
 import { it } from 'vitest';
 
-// ข้อ N ยังไม่ได้ทำ ถ้าไฟล์โจทย์ของบทยังมี todo(N) อยู่
+// ข้อ N ยังไม่ได้ทำ ถ้าไฟล์โจทย์ของบทยังมีบรรทัดที่ขึ้นต้นด้วย todo(N) อยู่ (คอมเมนต์ที่พูดถึง todo(N) ไม่นับ)
 function pending(files: string[], exercise: number): boolean {
-  const mark = new RegExp(`\\btodo\\(\\s*${exercise}\\s*\\)`);
+  const mark = new RegExp(`^\\s*todo\\(\\s*${exercise}\\s*\\)`, 'm');
   return files.some((file) => mark.test(readFileSync(file, 'utf8')));
 }
 

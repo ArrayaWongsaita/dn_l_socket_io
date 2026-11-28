@@ -35,7 +35,7 @@ exercise(1, 'fetchNotice ได้ประกาศล่าสุด', async (
 
 exercise(2, 'postNotice เขียนประกาศใหม่ แล้วคืนคำตอบของ server', async () => {
   const reply = await postNotice(server.url, 'ประชุม 10 โมง');
-  expect(reply, 'postNotice ควรคืนค่าที่ server ตอบกลับมา').toEqual({ text: 'ประชุม 10 โมง', version: 1 });
+  expect(reply, 'postNotice ควรคืนค่าที่ server ตอบกลับมา (ถ้าได้ "(ว่าง)" แปลว่า server อ่าน body ไม่ออก: บอก Content-Type หรือยัง?)').toEqual({ text: 'ประชุม 10 โมง', version: 1 });
   expect(server.app.get(NoticeBoard).notice.text, 'ประกาศบน server ควรเปลี่ยนเป็นข้อความที่ส่งไป').toBe('ประชุม 10 โมง');
 });
 
