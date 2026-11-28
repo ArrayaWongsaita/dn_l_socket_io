@@ -7,3 +7,5 @@ coverage
 *.log
 *.tsbuildinfo
 api/generated
+web/next-env.d.ts
+web/AGENTS.md
