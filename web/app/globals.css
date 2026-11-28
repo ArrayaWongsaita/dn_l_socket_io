@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* หน้าเว็บของแต่ละบทอยู่นอกโฟลเดอร์ web: บอก Tailwind ให้หา class ในนั้นด้วย */
+@source "../../lessons";
 
 :root {
   --background: #ffffff;
