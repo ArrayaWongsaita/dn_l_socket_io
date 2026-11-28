@@ -1,0 +1,7 @@
+{
+  // สิ่งที่ `pnpm dev:api` คอมไพล์: เฉพาะโค้ดที่ server ต้องใช้ ไม่รวม check
+  "extends": "./tsconfig.api.json",
+  "compilerOptions": { "incremental": true },
+  "include": ["api/**/*.ts", "kit/todo.ts", "lessons/*/server.ts"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "api/prisma/seed.ts"]
+}

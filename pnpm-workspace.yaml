@@ -1,0 +1,9 @@
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+  '@nestjs/core': false
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - ws@8.23.1

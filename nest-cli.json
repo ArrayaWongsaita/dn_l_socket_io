@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "sourceRoot": "api",
+  "entryFile": "api/main",
+  "compilerOptions": { "tsConfigPath": "tsconfig.build.json", "deleteOutDir": true }
+}
