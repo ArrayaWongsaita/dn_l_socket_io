@@ -1,5 +1,5 @@
 import { type DynamicModule, Module, type Type } from '@nestjs/common';
-import { PrismaModule } from './prisma-service/prisma.module.js';
+import { PrismaModule } from './prisma-service/prisma.module.ts';
 
 // module หลักของแอป: รวม Prisma กับ module ของทุกบทที่ loadLessonModules() หาเจอ
 @Module({})
