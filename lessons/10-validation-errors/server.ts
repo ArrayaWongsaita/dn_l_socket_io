@@ -13,7 +13,7 @@ import { IsInt, IsNotEmpty, IsString, MaxLength, Min } from 'class-validator';
 //
 // ตัวอย่าง: LikeNoteDto ให้ id เป็นเลขจำนวนเต็มตั้งแต่ 1 ขึ้นไป แล้ว handler 'note:like' รับ body เป็น LikeNoteDto (เขียนเสร็จแล้ว)
 //   export class LikeNoteDto { @IsInt() @Min(1) id!: number; }
-//   @SubscribeMessage('note:like') likeNote(@MessageBody() body: LikeNoteDto) { return this.store.like(body.id); }
+//   @SubscribeMessage('note:like') likeNote(@MessageBody() body: LikeNoteDto) { return { note: this.store.like(body.id) }; }
 
 export type Note = { id: number; text: string; likes: number };
 
@@ -23,7 +23,7 @@ export class LikeNoteDto {
   id!: number;
 }
 
-// ข้อ 1: ให้ CreateNoteDto ตรวจ field text ว่าเป็น string, ไม่ว่าง และยาวไม่เกิน 100 ตัวอักษร
+// ข้อ 1: ให้ CreateNoteDto ตรวจ field text ว่าเป็น string, ไม่ใช่ '' และยาวไม่เกิน 100 ตัวอักษร
 // แนวทาง: ติด decorator ของ class-validator ที่ field text ทีละกฎ แบบ LikeNoteDto ด้านบน (import เพิ่มจาก 'class-validator')
 export class CreateNoteDto {
   @IsString()
@@ -87,8 +87,9 @@ export class Lesson10Gateway {
   }
 
   @SubscribeMessage('note:like')
-  likeNote(@MessageBody() body: LikeNoteDto): Note | null {
-    return this.store.like(body.id);
+  likeNote(@MessageBody() body: LikeNoteDto): { note: Note | null } {
+    // ห่อไว้ใน object เพื่อให้ Nest ส่ง ack แม้ไม่พบ id
+    return { note: this.store.like(body.id) };
   }
 
   @SubscribeMessage('note:add')
