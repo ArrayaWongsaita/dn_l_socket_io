@@ -7,8 +7,8 @@ import type { AddReply, SquareReply } from './server.ts';
 //
 // ขอ ack ได้สองแบบ: แบบ callback ใส่ฟังก์ชันเป็นตัวสุดท้ายของ emit แล้ว Socket.IO เรียกมันตอนคำตอบมาถึง
 // หรือแบบ Promise: socket.emitWithAck(ชื่อ event, ข้อมูล) คืน Promise ที่ได้ค่าที่ server return (ใช้ await ได้)
-// ถ้า server ไม่ตอบเลย (ไม่มี handler, ลืม return, สายหลุด) Promise นี้รอไปตลอด
-// socket.timeout(ms) ก่อน emitWithAck บอกว่ารอได้นานเท่าไร เกินแล้ว Promise จะ reject (ส่วน io(url, { ackTimeout }) ตั้งเวลาเดียวกันให้ทุก emit)
+// ถ้าสายยังต่ออยู่แต่ server ไม่ตอบ ack (เช่น ลืม return) Promise อาจรอค้าง สายหลุดระหว่างรออาจทำให้ reject ก่อนหมดเวลา
+// socket.timeout(ms) ก่อน emitWithAck บอกว่ารอได้นานเท่าไร เกินแล้ว Promise จะ reject (io(url, { ackTimeout }) ตั้งเวลารอให้ทุก emit ที่ขอ ack)
 //
 // ตัวอย่าง: ถาม 'math:square' แบบ callback (เขียนเสร็จแล้ว)
 //   socket.emit('math:square', n, onReply);
