@@ -28,11 +28,11 @@ export async function sendMessage(socket: Socket, room: RoomName, text: string):
   }
 }
 
-// รวมประวัติกับข้อความสดที่มาระหว่างรอ: ตัดตัวซ้ำด้วย id แล้วเรียงตาม id (เขียนเสร็จแล้ว)
+// รวมประวัติกับข้อความสดที่มาระหว่างรอ: ตัดซ้ำด้วย id แล้วเรียงตามเวลา ตามด้วย id เมื่อเวลาเท่ากัน
 export function mergeById(history: SavedMessage[], live: SavedMessage[]): SavedMessage[] {
   const byId = new Map<number, SavedMessage>();
   for (const message of [...history, ...live]) byId.set(message.id, message);
-  return [...byId.values()].sort((a, b) => a.id - b.id);
+  return [...byId.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id - b.id);
 }
 
 // ข้อ 3: ขอประวัติของห้อง room จาก GET /lesson16/rooms/<room>/messages?limit=<limit> แล้วคืนรายการข้อความ

@@ -101,7 +101,8 @@ export class ChatGateway implements OnGatewayInit {
 
   // ข้อ 1: เก็บข้อความลงตาราง Message ก่อน (ผู้ส่งคือผู้ใช้ของ socket นี้ ห้องคือห้องที่ชื่อ body.room)
   //        แล้วส่งแถวที่เก็บแล้ว (แปลงด้วย toMessage) ถึงทุกคนในห้องทาง 'chat:message' และตอบ ack { ok: true, id }
-  // แนวทาง: this.prisma.message.create ต่อ user กับ room ด้วย connect และ include ชื่อผู้ใช้ รอให้เก็บเสร็จด้วย await ก่อนส่ง
+  //        ใน create({ data, include }) ช่องความสัมพันธ์อยู่ใต้ data และใช้ connect กับคีย์ของแถวเดิม
+  // แนวทาง: ต่อ user ด้วย id และ room ด้วยชื่อ ขอชื่อผู้ใช้ผ่าน include ที่อยู่ระดับเดียวกับ data แล้ว await ก่อนส่ง
   @SubscribeMessage('chat:send')
   async onSend(@ConnectedSocket() client: Socket, @MessageBody() body: SendMessageDto): Promise<SendReply> {
     if (!client.rooms.has(body.room)) return { ok: false, error: `ยังไม่ได้อยู่ห้อง ${body.room}` }; // แบบบท 15 (ให้มาแล้ว)
@@ -135,11 +136,12 @@ export class RoomsController {
 
   // ข้อ 2: คืนข้อความล่าสุด limit อันของห้องที่ชื่อ room เรียงจากเก่าไปใหม่ แต่ละอันมีชื่อผู้ส่ง (แปลงด้วย toMessage)
   //        ห้องที่ไม่มีหรือยังไม่มีข้อความ ได้ []
-  // แนวทาง: findMany กรองด้วยชื่อห้อง เอา "ล่าสุด" ด้วย orderBy createdAt จากใหม่ไปเก่าคู่กับ take แล้วกลับลำดับก่อนคืน
+  //        เวลาเท่ากัน ให้ข้อความที่มี id มากกว่าถือว่าใหม่กว่า
+  // แนวทาง: ซ้อนชื่อห้องใต้ field ความสัมพันธ์ใน where ใช้ orderBy แบบ array เรียง createdAt แล้ว id จากมากไปน้อยก่อน take และกลับลำดับก่อนคืน
   async latest(room: string, limit: number): Promise<SavedMessage[]> {
     const rows = await this.prisma.message.findMany({
       where: { room: { name: room } },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
       include: { user: { select: { name: true } } },
     });
