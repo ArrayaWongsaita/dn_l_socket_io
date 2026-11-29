@@ -66,6 +66,7 @@ exercise(1, 'parseMessage แปลง JSON เป็น object และคื�
   expect(parseMessage('สวัสดี'), 'ข้อความที่ไม่ใช่ JSON ควรได้ null').toBeNull();
   expect(parseMessage('{"text":"ไม่มี type"}'), 'JSON ที่ไม่มีช่อง type ควรได้ null (ดู typeof ของ type หรือยัง?)').toBeNull();
   expect(parseMessage('null'), 'JSON ที่เป็น null ควรได้ null และห้าม throw').toBeNull();
+  expect(parseMessage('{"type":"dance"}'), 'ข้อ 1 อ่านซอง: type เป็น string ก็คืน object ได้ เรื่องชนิดที่ใช้ได้ตรวจทีหลัง').toEqual({ type: 'dance' });
 });
 
 exercise(2, 'broadcast ส่งหาทุกคนที่ยังต่ออยู่', async () => {
@@ -93,7 +94,9 @@ exercise(3, 'handleMessage แยกทางตาม type: nick, chat แล�
 
   a.ws.send('สวัสดี (ไม่ใช่ JSON)');
   a.ws.send(JSON.stringify({ type: 'dance' }));
-  await waitUntil(() => a.inbox.filter((m) => m.type === 'error').length >= 2, ' { type: "error" } 2 ข้อความ ตอบข้อความที่ไม่ใช่ JSON และ type ที่ไม่รู้จัก');
+  a.ws.send(JSON.stringify({ type: 'nick' }));
+  a.ws.send(JSON.stringify({ type: 'chat', text: 42 }));
+  await waitUntil(() => a.inbox.filter((m) => m.type === 'error').length === 4, ' error กลับมาสี่ครั้ง สำหรับ JSON ผิด, type อื่น, nick ที่ไม่มี name และ chat ที่ text ไม่ใช่ string');
   expect(b.inbox.some((m) => m.type === 'error'), 'error ควรส่งหาคนส่งคนเดียว').toBe(false);
 });
 

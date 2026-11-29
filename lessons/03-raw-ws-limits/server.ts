@@ -8,7 +8,7 @@ import { todo } from '../../kit/todo.ts';
 // ฝึก: JSON.stringify, JSON.parse, ช่อง type ของข้อความ, วนลูป wss.clients, readyState
 //
 // ห้องแชทจิ๋วด้วย ws: ทุกคนต่อเข้าห้องเดียวกัน ตั้งชื่อเล่นได้ และพิมพ์ข้อความให้ทุกคนเห็น
-// WebSocket ส่งได้แค่ "ข้อความเปล่าๆ" เราจึงต้องทำเองทุกอย่าง: แปลง object เป็น JSON ไปกลับ,
+// บทนี้ใช้ WebSocket ส่งข้อความแบบ string เราจึงแปลง object เป็น JSON ไปกลับ,
 // ใส่ช่อง type ไว้บอกว่าข้อความนี้คืออะไร แล้วแยกทางเอง, และวนส่งหาทุกคนเอง
 // ส่วน reconnect ไม่มีเลย: server ล่มแล้วกลับมา browser ก็ยังหลุดอยู่ (บท 04 Socket.IO ทำเรื่องพวกนี้ให้)
 //
@@ -29,11 +29,20 @@ export function sendJson(socket: WebSocket, message: ChatOut): void {
   socket.send(JSON.stringify(message));
 }
 
+// อ่านซองได้แล้ว แต่ยังไม่รู้ว่าเป็นข้อความแชทที่ใช้ได้หรือไม่
+type MessageEnvelope = { type: string; name?: unknown; text?: unknown };
+
+function isChatIn(message: MessageEnvelope | null): message is ChatIn {
+  if (message?.type === 'nick') return typeof message.name === 'string';
+  if (message?.type === 'chat') return typeof message.text === 'string';
+  return false;
+}
+
 // ข้อ 1: แปลงข้อความ (string) ที่ได้รับเป็น object
-//   - ถ้าเป็น JSON ของ object ที่มีช่อง type เป็น string ให้คืน object นั้น
-//   - ถ้าไม่ใช่ JSON หรือไม่มี type ให้คืน null (ห้าม throw: ใครจะส่งอะไรมาก็ได้ server ต้องไม่ล่ม)
-// แนวทาง: JSON.parse แปลงกลับจาก JSON แต่ throw เมื่ออ่านไม่ออก จึงต้องห่อด้วย try/catch แล้วดู typeof ของ type
-export function parseMessage(raw: string): ChatIn | null {
+//   - ถ้าเป็น JSON ของ object ที่มีช่อง type เป็น string ให้คืน object นั้น แม้ยังไม่รู้จัก type
+//   - ถ้าอ่าน JSON ไม่ได้ หรือ type ไม่ใช่ string ให้คืน null โดยไม่ throw
+// แนวทาง: ห่อ JSON.parse ด้วย try/catch แล้วดู typeof ของ type ขั้นนี้ยังไม่ตรวจ name หรือ text
+export function parseMessage(raw: string): MessageEnvelope | null {
   // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
   todo(1);
   void raw;
@@ -101,13 +110,16 @@ export class ChatServer implements OnModuleInit, OnModuleDestroy {
   // ข้อ 3: จัดการข้อความหนึ่งข้อความจาก socket แยกทางตามช่อง type
   //   - 'nick': จำชื่อใหม่ใน this.names แล้วส่ง { type: 'system', text: 'ตอนนี้คุณชื่อ <ชื่อ>' } หาคนส่งคนเดียว
   //   - 'chat': ส่ง { type: 'chat', from: <ชื่อของคนส่ง>, text } หาทุกคนใน this.wss.clients
-  //   - อ่านไม่ออก หรือ type อื่น: ส่ง { type: 'error', text: <บอกว่าผิดอะไร> } หาคนส่งคนเดียว
-  // แนวทาง: ใช้ parseMessage จากข้อ 1 แล้ว switch บน message.type; ส่งหาคนเดียวด้วย sendJson ส่งหาทุกคนด้วย broadcast จากข้อ 2
+  //   - ถ้า message เป็น null (อ่านไม่ออก, type อื่น หรือช่องไม่ครบ): ส่ง { type: 'error', text: <บอกว่าผิดอะไร> } หาคนส่ง
+  // แนวทาง: ใช้ message ที่เตรียมไว้ข้างล่าง แยกทางตาม type แล้วใช้ sendJson หรือ broadcast ตามคนที่ควรได้รับ
   handleMessage(socket: WebSocket, raw: string): void {
+    const parsed = parseMessage(raw);
+    // ตรวจ name ของ nick และ text ของ chat ก่อนส่งให้โค้ดของข้อ 3 ใช้
+    const message = isChatIn(parsed) ? parsed : null;
     // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
     todo(3);
     void socket;
-    void raw;
+    void message;
   }
 }
 
