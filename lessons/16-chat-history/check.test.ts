@@ -63,6 +63,8 @@ it('ตัวอย่าง: mergeById ตัดข้อความที่�
   const merged = mergeById(history, live);
   console.log('mergeById ได้ id:', merged.map((m) => m.id));
   expect(merged.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  const earlier = { ...live[0]!, id: 5, at: '2026-11-29T08:59:00.000Z' };
+  expect(mergeById(history, [...live, earlier]).map((m) => m.id), 'ข้อความเรียงตามเวลา และใช้ id ตัดสินเมื่อเวลาเท่ากัน').toEqual([5, 1, 2, 3, 4]);
 });
 
 exercise(1, 'chat:send เก็บลงฐานข้อมูลก่อน แล้วส่งแถวที่เก็บแล้วเข้าห้อง', async () => {
@@ -124,6 +126,11 @@ exercise(2, 'GET /lesson16/rooms/:name/messages ได้ข้อความ�
     console.log('ไม่ใส่ limit ได้:', all.length, 'ข้อความ');
     expect(all.length, 'ไม่ใส่ limit ควรได้ทั้ง 5 (limit เริ่มต้น 50: ใช้ค่า limit ที่ส่งมา ไม่ตั้งเอง)').toBe(5);
     expect((await get('?limit=1')).map((m) => m.text), 'limit=1 ควรได้อันล่าสุดอันเดียว (take: limit)').toEqual([`${MARK} ข้อความที่ 5`]);
+
+    const tied = await prisma.message.create({
+      data: { text: `${MARK} เวลาซ้ำ`, createdAt: new Date(start + 5 * 60_000), userId: 1, roomId: room.id },
+    });
+    expect((await get('?limit=1'))[0]?.id, 'ถ้าเวลาเท่ากัน ให้ id มากสุดเป็นข้อความล่าสุด (ใส่ id ใน orderBy ต่อจาก createdAt)').toBe(tied.id);
 
     const empty = await fetch(`${server.url}/lesson16/rooms/${name}-ไม่มีห้องนี้/messages`).then((r) => r.json());
     console.log('ห้องที่ไม่มีได้:', empty);
