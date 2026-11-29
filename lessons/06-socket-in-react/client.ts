@@ -5,7 +5,7 @@ import { io, type Socket } from 'socket.io-client';
 // ฝึก: io() กับ option autoConnect, socket.on / socket.off, socket.connect / socket.disconnect, cleanup
 //
 // component ของ React ถูกเรียกใหม่ทุกครั้งที่ render จึงห้ามเรียก io() ตรงๆ ในตัว component
-// hook useLessonSocket (use-lesson-socket.ts) สร้าง socket ครั้งเดียว แล้วใน useEffect เรียก startSocket ของไฟล์นี้
+// hook useLessonSocket (use-lesson-socket.ts) เก็บ socket ไว้ข้าม render แล้วเรียก startSocket ใน useEffect
 // startSocket ติด listener ก่อน แล้วค่อยสั่งต่อ และคืน cleanup ที่ถอด listener (off) และตัดสาย (disconnect)
 // ตอน dev React Strict Mode จะ mount → cleanup → mount อีกรอบ: cleanup ไม่ครบ listener จะซ้อน และข้อความขึ้นซ้ำ
 //
