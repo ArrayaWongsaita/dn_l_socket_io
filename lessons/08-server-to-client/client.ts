@@ -19,11 +19,24 @@ export function listenWelcome(socket: Socket, show: (welcome: Welcome) => void):
   };
 }
 
-// ข้อ 3: ส่ง event 'hello' พร้อม { name } แล้วคืน Promise ที่ได้ข้อมูลของ 'hello:reply' ตัวถัดไปที่ server ส่งกลับมา
-// แนวทาง: ใน new Promise ให้ฟัง 'hello:reply' ก่อนแล้วค่อย emit; ได้คำตอบแล้วต้องเลิกฟัง (off ด้วยฟังก์ชันเดิมแบบตัวอย่าง หรือใช้ once)
+// ข้อ 3: ส่ง 'hello' พร้อม { name } แล้วรอ 'hello:reply' ตัวถัดไป บทนี้ถามทีละหนึ่งครั้งต่อ socket
+// ถ้าไม่มีคำตอบใน 2 วินาที ให้เลิกฟังตัวรับของคำขอนี้และ reject
+// แนวทาง: ติดตัวฟังก่อน emit ใช้ setTimeout จำกัดเวลารอ ทั้งเมื่อได้คำตอบและเมื่อหมดเวลา ให้ off ตัวรับเดิมและเคลียร์ timer
 export function sayHello(socket: Socket, name: string): Promise<HelloReply> {
-  return new Promise((resolve) => {
-    socket.once('hello:reply', resolve);
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      clearTimeout(timer);
+      socket.off('hello:reply', onReply);
+    };
+    const onReply = (reply: HelloReply) => {
+      stop();
+      resolve(reply);
+    };
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error('ไม่ได้ hello:reply ภายใน 2 วินาที'));
+    }, 2000);
+    socket.on('hello:reply', onReply);
     socket.emit('hello', { name });
   });
 }

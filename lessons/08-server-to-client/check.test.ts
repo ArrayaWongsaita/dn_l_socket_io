@@ -44,7 +44,9 @@ async function tinyServer() {
   const received: { event: string; args: unknown[] }[] = [];
   io.of('/lesson08').on('connection', (s) => {
     s.onAny((event: string, ...args: unknown[]) => received.push({ event, args }));
-    s.on('hello', (body: unknown) => s.emit('hello:reply', replyTo(body)));
+    s.on('hello', (body: { name?: unknown }) => {
+      if (body?.name !== 'ไม่ตอบ') s.emit('hello:reply', replyTo(body));
+    });
     s.emit('welcome', welcomeFor(s.id));
   });
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
@@ -143,6 +145,13 @@ exercise(3, "sayHello ส่ง 'hello' แล้วคืนข้อมูล�
     expect(tiny.received, "sayHello ควรส่ง event 'hello' พร้อม { name } หนึ่งครั้ง (ดูชื่อ event และว่าห่อชื่อเป็น { name } แล้ว)").toEqual([{ event: 'hello', args: [{ name: 'บ๊อบ' }] }]);
     expect(result, "sayHello ควรคืนข้อมูลของ 'hello:reply' (ถ้ารอจนหมดเวลา ดูว่าฟังชื่อ 'hello:reply' ตรงทุกตัวอักษร และ resolve ด้วยข้อมูลที่ได้)").toEqual(replyTo({ name: 'บ๊อบ' }));
     expect(socket.listeners('hello:reply').length, "ได้คำตอบแล้วควรเลิกฟัง 'hello:reply' (off ด้วยฟังก์ชันเดิม หรือใช้ once) ไม่อย่างนั้น listener ค้างเพิ่มทุกครั้งที่เรียก").toBe(0);
+
+    const quiet = await Promise.race([
+      sayHello(socket, 'ไม่ตอบ').then(() => 'ได้คำตอบ', () => 'reject'),
+      sleep(2600).then(() => 'ยังค้าง'),
+    ]);
+    expect(quiet, 'server เงียบควร reject ภายใน 2 วินาที อย่ารอตลอดไป').toBe('reject');
+    expect(socket.listeners('hello:reply').length, 'หมดเวลาแล้วต้องถอดตัวฟังของคำขอนี้ด้วย').toBe(0);
   } finally {
     tiny.close();
   }

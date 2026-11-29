@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { sayHello } from "./client.ts";
-import type { HelloReply, Welcome } from "./server.ts";
+import type { Welcome } from "./server.ts";
 
 // บท 08: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // ต่อติดแล้ว server ส่ง welcome มาเอง (ข้อ 1): ใน log จะเห็น ← welcome โดยแท็บนี้ไม่ได้ส่งอะไรไปก่อน
@@ -18,6 +18,8 @@ export default function ServerToClientLesson() {
   const [myId, setMyId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [reply, setReply] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const inFlight = useRef(false);
   const { entries, add, clear } = useSocketLog(socket);
 
   useEffect(() => {
@@ -40,9 +42,17 @@ export default function ServerToClientLesson() {
       add("system", "ยังไม่ได้ต่อ server");
       return;
     }
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000));
-    const result: HelloReply | null = await Promise.race([sayHello(socket, name), timeout]);
-    setReply(result ? result.text : "ไม่มี hello:reply ใน 2 วินาที (ทำข้อ 2 หรือยัง?)");
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setWaiting(true);
+    try {
+      setReply((await sayHello(socket, name)).text);
+    } catch {
+      setReply("ไม่มี hello:reply ใน 2 วินาที (ทำข้อ 2 หรือยัง?)");
+    } finally {
+      inFlight.current = false;
+      setWaiting(false);
+    }
   };
 
   return (
@@ -60,7 +70,7 @@ export default function ServerToClientLesson() {
         </div>
         <div className="flex gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อของคุณ" className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700" />
-          <button onClick={hello} className="rounded bg-indigo-600 px-3 py-1 text-white">
+          <button onClick={hello} disabled={waiting} className="rounded bg-indigo-600 px-3 py-1 text-white disabled:opacity-50">
             ทักทาย (hello)
           </button>
         </div>
