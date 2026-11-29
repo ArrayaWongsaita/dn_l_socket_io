@@ -23,7 +23,7 @@ export function connectLesson(baseUrl: string): Socket {
 }
 
 // ข้อ 3: รอจน socket ต่อติด แล้วคืน socket.id (รหัสที่ server ตั้งให้ socket นี้)
-// แนวทาง: socket แจ้ง event 'connect' เมื่อต่อติด ห่อการฟัง event นั้นด้วย new Promise แล้ว resolve ตอนมันมา (socket.id มีค่าหลังต่อติดแล้วเท่านั้น)
+// แนวทาง: รอ event connect ของ socket ด้วย once ใน Promise ถ้าต่ออยู่แล้วอ่าน id ได้เลย ค่า id มีหลังต่อติด
 export function waitForConnect(socket: Socket): Promise<string> {
   return new Promise((resolve) => {
     socket.once('connect', () => resolve(socket.id!));
