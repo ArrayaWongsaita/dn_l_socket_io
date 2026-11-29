@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { io } from "socket.io-client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { io, type Socket } from "socket.io-client";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
-import { addNote, likeNote, listNotes, type WsError } from "./client.ts";
+import { ADD_TIMEOUT_MS, addNote, likeNote, listNotes, type WsError } from "./client.ts";
 import type { Note } from "./server.ts";
 
 // บท 10: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
@@ -17,6 +17,8 @@ export default function ValidationErrorsLesson() {
   const [text, setText] = useState("");
   const [notes, setNotes] = useState<Note[]>([]);
   const [lastError, setLastError] = useState<WsError | null>(null);
+  const [adding, setAdding] = useState(false);
+  const addInFlight = useRef(false);
   const { entries, add, clear } = useSocketLog(socket);
 
   const load = useCallback(async () => {
@@ -42,12 +44,25 @@ export default function ValidationErrorsLesson() {
     };
   }, [socket, load]);
 
-  const send = async () => {
+  // cause.pattern บอกได้แค่ชื่อ event ให้ทั้งสองปุ่มส่ง note:add ทีละคำขอ
+  const runAdd = async (run: (currentSocket: Socket) => Promise<void>) => {
     if (!socket?.connected) {
       add("system", "ยังไม่ได้ต่อ server");
       return;
     }
-    const result = await addNote(socket, text);
+    if (addInFlight.current) return;
+    addInFlight.current = true;
+    setAdding(true);
+    try {
+      await run(socket);
+    } finally {
+      addInFlight.current = false;
+      setAdding(false);
+    }
+  };
+
+  const send = () => runAdd(async (currentSocket) => {
+    const result = await addNote(currentSocket, text);
     if (result.ok) {
       setText("");
       setLastError(null);
@@ -55,18 +70,18 @@ export default function ValidationErrorsLesson() {
     } else {
       add("system", `ไม่ได้เพิ่มโน้ต: ${result.message}`);
     }
-  };
+  });
 
-  const sendWrong = () => {
-    // ส่ง text เป็นตัวเลข ไม่ผ่าน addNote: ตั้งใจให้ผิดกฎของ CreateNoteDto (ข้อ 1)
-    socket?.emit("note:add", { text: 42 });
-  };
+  const sendWrong = () => runAdd(async (currentSocket) => {
+    // ตั้งใจส่งผิดกฎเพื่อดู exception ได้แม้ยังไม่ได้ทำ addNote ข้อ 3
+    await currentSocket.timeout(ADD_TIMEOUT_MS).emitWithAck("note:add", { text: 42 }).catch(() => {});
+  });
 
   const like = async (id: unknown) => {
     if (!socket?.connected) return;
     try {
-      await likeNote(socket, id);
-      load();
+      if (await likeNote(socket, id)) load();
+      else add("system", "ไม่พบโน้ต");
     } catch (error) {
       add("system", `note:like ไม่ได้ ack: ${(error as Error).message}`);
     }
@@ -78,12 +93,12 @@ export default function ValidationErrorsLesson() {
       <section className="space-y-3 rounded-lg border border-zinc-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
         <div className="flex gap-2">
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="เขียนโน้ต (ไม่เกิน 100 ตัว)" className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700" />
-          <button onClick={send} className="rounded bg-indigo-600 px-3 py-1 text-white">
+          <button onClick={send} disabled={adding} className="rounded bg-indigo-600 px-3 py-1 text-white disabled:opacity-50">
             เพิ่ม (note:add)
           </button>
         </div>
         <div className="flex flex-wrap gap-3 text-sm">
-          <button onClick={sendWrong} className="underline">
+          <button onClick={sendWrong} disabled={adding} className="underline disabled:opacity-50">
             ส่งข้อมูลผิด {"{ text: 42 }"}
           </button>
           <button onClick={() => like("abc")} className="underline">

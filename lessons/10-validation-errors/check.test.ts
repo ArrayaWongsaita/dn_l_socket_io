@@ -7,7 +7,7 @@ import { Server } from 'socket.io';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { addNote, likeNote, type WsError } from './client.ts';
+import { ADD_TIMEOUT_MS, addNote, likeNote, type WsError } from './client.ts';
 import Lesson10Module, { LikeNoteDto, NoteStore } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
@@ -54,6 +54,7 @@ it('ตัวอย่าง: likeNote ได้ ack เมื่อ id ถู�
   const socket = await lessonSocket();
   const errors = collect<WsError>(socket, 'exception');
   console.log('likeNote(1) ได้ ack:', await likeNote(socket, 1));
+  expect(await likeNote(socket, 999), 'id ถูกกฎแต่ไม่พบควรได้ ack ที่มี note เป็น null').toBeNull();
   const wrong = await likeNote(socket, 'abc').catch((error: Error) => `error: ${error.message}`);
   console.log("likeNote('abc') ได้:", wrong);
   console.log('event exception ได้:', JSON.stringify(errors[0]));
@@ -143,6 +144,7 @@ exercise(3, 'addNote คืนผลจาก ack หรือจาก exceptio
   io.of('/lesson10').on('connection', (s) => {
     s.on('note:add', (data: { text?: unknown }, ack?: (note: unknown) => void) => {
       received.push(data);
+      if (data?.text === 'เงียบ') return;
       s.emit('exception', { status: 'error', message: 'id must be an integer number', cause: { pattern: 'note:like', data: { id: 'abc' } } });
       setTimeout(() => {
         if (data?.text === 'ซ้ำ') s.emit('exception', { status: 'error', message: 'มีโน้ตนี้แล้ว', cause: { pattern: 'note:add', data } });
@@ -164,6 +166,10 @@ exercise(3, 'addNote คืนผลจาก ack หรือจาก exceptio
     console.log("addNote ได้:", JSON.stringify(ok), '|', JSON.stringify(dup));
     expect(dup, "ได้ exception ของ 'note:add' ควร resolve เป็น { ok: false, message } (ถ้าได้ 'id must be...' แปลว่าหยิบ exception ของ event อื่น: ดู cause.pattern)").toEqual({ ok: false, message: 'มีโน้ตนี้แล้ว' });
     expect(socket.listeners('exception').length, "ได้ exception แล้วก็ควรเอาตัวฟัง 'exception' ออกเหมือนกัน").toBe(0);
+
+    const silent = await Promise.race([addNote(socket, 'เงียบ'), sleep(ADD_TIMEOUT_MS + 500).then(() => TIMEOUT)]);
+    expect(silent, 'ถ้าไม่ได้ทั้ง ack และ exception ให้คืน ok: false เมื่อหมดเวลารอ').toMatchObject({ ok: false });
+    expect(socket.listeners('exception').length, 'หมดเวลาก็ต้องถอดตัวฟัง exception').toBe(0);
   } finally {
     io.close();
   }
