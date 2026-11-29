@@ -26,8 +26,8 @@ export function listen(socket: WebSocket, onText: (text: string) => void): () =>
   return () => socket.removeEventListener('message', handler);
 }
 
-// ข้อ 2: ส่ง text ไปหา server แล้วรอข้อความถัดไปที่ server ตอบกลับมา คืนค่าเป็นข้อความนั้น
-// แนวทาง: socket.send ส่งข้อความ แล้วฟัง message แค่ครั้งเดียว (addEventListener รับ option { once: true })
+// ข้อ 2: ส่ง text แล้วคืนข้อความแรกที่เข้ามา อาจเป็น echo หรือ tick ที่ server ส่งเอง
+// แนวทาง: ติด listener ของ message ก่อนเรียก socket.send และฟังครั้งเดียวด้วย option once ของ addEventListener
 export function sendAndWait(socket: WebSocket, text: string): Promise<string> {
   return new Promise((resolve) => {
     socket.addEventListener('message', (event) => resolve(String(event.data)), { once: true });
