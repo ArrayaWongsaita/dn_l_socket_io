@@ -29,7 +29,9 @@ export const tokens: Record<string, User> = {
 export const REJECTED = 'ไม่รู้จัก token นี้';
 
 export function findUser(token: unknown): User | null {
-  return typeof token === 'string' ? (tokens[token] ?? null) : null;
+  if (typeof token !== 'string') return null;
+  if (!Object.hasOwn(tokens, token)) return null;
+  return tokens[token];
 }
 
 // อ่าน text จาก body แบบบท 07 (ข้อมูลจาก client เชื่อไม่ได้): ได้ข้อความที่ไม่ว่าง หรือ '' ถ้าไม่มี
