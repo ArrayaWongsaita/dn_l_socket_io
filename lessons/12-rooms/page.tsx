@@ -6,7 +6,8 @@ import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { joinRoom, leaveRoom, myRooms, sayInRoom } from "./client.ts";
-import { ROOMS, type Joined, type RoomName, type RoomsReply, type Said } from "./server.ts";
+import { ROOMS, type RoomName } from "./rooms.ts";
+import type { Joined, RoomsReply, Said } from "./server.ts";
 
 // บท 12: หน้าห้อง red / blue (ไม่ต้องแก้ไฟล์นี้)
 // เปิดสามแท็บ: แท็บ A, B เข้า red แท็บ C เข้า blue แล้วพูดในห้อง red จากแท็บ A

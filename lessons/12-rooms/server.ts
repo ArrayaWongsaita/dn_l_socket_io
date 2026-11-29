@@ -1,6 +1,7 @@
 import { Logger, Module } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
+import { ROOMS, type RoomName } from './rooms.ts';
 import { todo } from '../../kit/todo.ts';
 
 // บท 12: Rooms (ฝั่ง server)
@@ -19,8 +20,7 @@ import { todo } from '../../kit/todo.ts';
 //     return [...client.rooms];
 //   }
 
-export const ROOMS = ['red', 'blue'] as const;
-export type RoomName = (typeof ROOMS)[number];
+export { ROOMS, type RoomName };
 export type RoomsReply = { rooms: string[] } | { error: string };
 export type SayReply = { ok: true } | { error: string };
 export type Said = { room: RoomName; from: string; text: string };
