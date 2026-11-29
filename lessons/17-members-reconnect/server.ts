@@ -95,15 +95,21 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
   // Nest เรียกเมื่อหลุดไปแล้ว (เขียนเสร็จแล้ว): ถึงตอนนี้ socket ออกจากทุกห้องไปแล้ว client.rooms จึงว่าง
   handleDisconnect(client: Socket): void {
-    this.roomsAtDisconnect = [...client.rooms];
-    this.logger.log(`${this.userOf(client)?.name} หลุด ตอนนี้ client.rooms เหลือ [${this.roomsAtDisconnect.join(', ')}]`);
+    const rooms = [...client.rooms];
+    this.roomsAtDisconnect = rooms;
+    this.logger.log(`${this.userOf(client)?.name} หลุด ตอนนี้ client.rooms เหลือ [${rooms.join(', ')}]`);
   }
 
   // ตัวอย่างในหัวไฟล์: นับ socket ในห้อง (คนเดียวสองแท็บ นับเป็น 2)
   @SubscribeMessage('room:count')
   async count(@MessageBody() body: RoomDto): Promise<CountReply> {
-    const sockets = await this.server.in(body.room).fetchSockets();
-    return { room: body.room, sockets: sockets.length };
+    const sockets = await this.server
+      .in(body.room)
+      .fetchSockets();
+    return {
+      room: body.room,
+      sockets: sockets.length,
+    };
   }
 
   @SubscribeMessage('room:list')

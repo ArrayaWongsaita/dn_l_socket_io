@@ -15,7 +15,9 @@ import type { MembersUpdate, RoomName } from './server.ts';
 // ตัวอย่าง: ฟังรายชื่อสมาชิกที่ server ส่งมา แล้วคืน stop (เขียนเสร็จแล้ว ใช้เป็นแบบให้ข้อ 3)
 export function watchMembers(socket: Socket, show: (update: MembersUpdate) => void): () => void {
   socket.on('room:members', show);
-  return () => socket.off('room:members', show);
+  return () => {
+    socket.off('room:members', show);
+  };
 }
 
 // ข้อ 3: ทุกครั้งที่ socket ต่อติด (รวมหลัง reconnect) ให้ขอเข้าห้องที่ getRoom() บอก ณ ตอนนั้น ด้วย joinRoom
