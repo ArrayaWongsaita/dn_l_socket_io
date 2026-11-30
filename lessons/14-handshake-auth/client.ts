@@ -1,40 +1,85 @@
-import { io, type Socket } from 'socket.io-client';
-import { todo } from '../../kit/todo.ts';
-import type { User } from './server.ts';
-
 // บท 14: ระบุตัวตนตอน handshake (ฝั่ง client)
-//
-// ฝึก: io(url, { auth: { token } }), 'connect', 'connect_error' (err.message)
-//
-// token ไปกับ handshake ตอนต่อ ใส่ไว้ในตัวเลือก auth ของ io() (ไม่ใช่ใน url แบบ ?token=... ที่ไปค้างใน log และประวัติ browser)
-// ถ้า middleware ของ server ไม่ให้ผ่าน จะไม่มี 'connect' แต่ได้ 'connect_error' แทน และ err.message คือข้อความที่ server ส่งมา
-// พอต่อติดแล้ว ถาม server ได้ว่ารู้จักเราเป็นใคร: server เป็นคนตัดสิน ไม่ใช่ client
-//
-// ตัวอย่าง: ถาม server ว่าเราเป็นใคร ด้วย ack แบบบท 09 (เขียนเสร็จแล้ว)
-//   const reply = await socket.timeout(2000).emitWithAck('whoami');   แล้วคืน reply.user
+// ฝึกส่ง token กับ auth ตอนต่อ แล้วดูผลจาก connect หรือ connect_error
+// ไฟล์นี้คือ zustand store ของหน้าเว็บบท 14
+// state: socket คือสายที่จะใช้, outcome คือผลการต่อ, feed คือข้อความที่ได้รับ
+// action: start เตรียมสาย (ข้อ 3), connect เริ่มต่อ, sendSay ส่งข้อความ
+// ตัวอย่าง: whoAmI ถาม server ด้วย ack แล้วเก็บว่าผู้ใช้คนนี้เป็นใคร
 
-export async function whoAmI(socket: Socket): Promise<User | null> {
-  const reply: { user: User | null } = await socket.timeout(2000).emitWithAck('whoami');
-  return reply.user;
-}
+import { io, type Socket } from 'socket.io-client';
+import { create } from 'zustand';
+import { todo } from '../../kit/todo.ts';
+import type { Said, User } from './server.ts';
 
-// "ล็อกอิน" ของบทนี้: ชื่อผู้ใช้ → token (ในแอปจริงได้ token จากการล็อกอินผ่าน REST)
+type Outcome = { user: User | null } | { problem: string };
+
+type LessonState = {
+  socket: Socket | null;
+  outcome: Outcome | null;
+  feed: Said[];
+  start: (url: string, token: string) => () => void;
+  connect: () => void;
+  whoAmI: () => Promise<Outcome>;
+  sendSay: (text: string, from?: string) => 'sent' | 'disconnected' | 'unknown-user';
+};
+
+export const useLesson = create<LessonState>((set, get) => ({
+  socket: null,
+  outcome: null,
+  feed: [],
+
+  start: (url, token) => {
+    // ข้อ 3: สร้าง socket สำหรับ lesson14 พร้อม token แล้วรอให้หน้าเว็บสั่งต่อ
+    // แนวทาง: แนบ token กับข้อมูลยืนยันตัวตนของ Socket.IO ตอนสร้างสาย แล้วปิดการเริ่มต่ออัตโนมัติ
+    // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+    todo(3);
+    void io;
+    void url;
+    void token;
+    const socket = null as Socket | null;
+    set({ outcome: { problem: 'ข้อ 3 ยังไม่ทำ' } });
+
+    socket?.on('said', (said: Said) => set((state) => ({ feed: [said, ...state.feed].slice(0, 8) })));
+    socket?.once('connect', () => { void get().whoAmI(); });
+    socket?.once('connect_error', (error) => {
+      socket.close();
+      set({ outcome: { problem: error.message } });
+    });
+    set({ socket });
+
+    return () => {
+      socket?.close();
+      set({ socket: null, outcome: null, feed: [] });
+    };
+  },
+
+  connect: () => {
+    get().socket?.connect();
+  },
+
+  // ตัวอย่าง: ขอ ack ของ whoami แล้วเก็บผลที่ server ตอบกลับมา
+  whoAmI: () => {
+    const socket = get().socket;
+    if (!socket?.connected) return Promise.resolve({ problem: 'ยังไม่ได้ต่อ server' });
+
+    return new Promise((resolve) => {
+      socket.timeout(2000).emit('whoami', (error: Error | null, reply: { user: User | null }) => {
+        const outcome = error ? { problem: error.message } : { user: reply.user };
+        set({ outcome });
+        resolve(outcome);
+      });
+    });
+  },
+
+  sendSay: (text, from) => {
+    const { socket, outcome } = get();
+    if (!socket?.connected) return 'disconnected';
+    if (!outcome || !('user' in outcome) || !outcome.user) return 'unknown-user';
+    socket.emit('say', { text, from });
+    return 'sent';
+  },
+}));
+
+// จำลองการได้ token จากการล็อกอิน บทต่อไปเรียกใช้ฟังก์ชันนี้ด้วย
 export function tokenFor(name: string): string {
   return 'token-' + name.toLowerCase();
-}
-
-// ส่ง 'say' { text, from } (เขียนเสร็จแล้ว ไม่ใช่โจทย์) from มีไว้ลองแอบอ้างชื่อคนอื่น: server ต้องไม่เชื่อ
-export function sendSay(socket: Socket, text: string, from?: string): void {
-  socket.emit('say', { text, from });
-}
-
-// ข้อ 3: ต่อ namespace /lesson14 ของ url พร้อม token แล้วคืน socket ที่ต่อติดแล้ว
-//        ถ้า server ไม่ให้ต่อ ให้ปิด socket แล้ว reject ด้วย Error ที่มีข้อความเดียวกับของ server
-// แนวทาง: io() พร้อมตัวเลือก auth แล้วรอว่า 'connect' หรือ 'connect_error' มาก่อน (แบบ Promise ของบท 10)
-export function connectAs(url: string, token: string): Promise<Socket> {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void url;
-  void token;
-  return Promise.reject(new Error('ข้อ 3 ยังไม่ทำ'));
 }

@@ -1,16 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Socket } from "socket.io-client";
+import { useEffect, useEffectEvent, useState } from "react";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { saveCurrentUser, useCurrentUser } from "@/lib/current-user";
 import { useSocketLog } from "@/lib/use-socket-log";
-import { connectAs, sendSay, tokenFor, whoAmI } from "./client.ts";
-import type { Said, User } from "./server.ts";
+import { tokenFor, useLesson } from "./client.ts";
 
 // บท 14: หน้าเลือกผู้ใช้ (ไม่ต้องแก้ไฟล์นี้)
-// เลือกผู้ใช้ = ได้ token ไปต่อ /lesson14 (connectAs ข้อ 3) แล้ว server บอกว่าเราเป็นใคร (whoami)
+// เลือกผู้ใช้ = ได้ token ไปต่อ /lesson14 (start ข้อ 3) แล้ว server บอกว่าเราเป็นใคร (whoami)
 // ผู้ใช้ที่เลือกถูกจำไว้ในแท็บนี้ บทต่อไปใช้ต่อได้ (RequireUser)  ลอง Mallory ดู: token ไม่อยู่ในตาราง จึงโดนปฏิเสธ
 // เปิดสองแท็บเป็นคนละคน แล้วลองติ๊ก "แอบอ้างเป็น Alice": server ต้องประทับชื่อจริงของคนส่ง (ข้อ 2)
 const names = ["Alice", "Bob", "Carol", "Dave", "Mallory"];
@@ -19,60 +17,46 @@ export default function HandshakeAuthLesson() {
   const saved = useCurrentUser();
   const [pick, setPick] = useState<string | null>(null);
   const name = pick ?? saved?.name ?? null;
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [me, setMe] = useState<User | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const token = name ? tokenFor(name) : null;
+  const { socket, outcome, feed, start, connect, sendSay } = useLesson();
+  const me = outcome && "user" in outcome ? outcome.user : null;
+  const problem = outcome && "problem" in outcome ? outcome.problem : null;
   const [text, setText] = useState("");
   const [spoof, setSpoof] = useState(false);
-  const [feed, setFeed] = useState<Said[]>([]);
   const { entries, add, clear } = useSocketLog(socket);
 
   // เลือกชื่อเมื่อไร ต่อใหม่ด้วย token ของชื่อนั้น (และปิด socket ของชื่อเดิม)
   useEffect(() => {
-    if (!name) return;
-    let alive = true;
-    let opened: Socket | null = null;
-    connectAs(API_URL, tokenFor(name))
-      .then(async (s) => {
-        if (!alive) return s.close();
-        opened = s;
-        setSocket(s);
-        const user = await whoAmI(s);
-        if (!alive) return;
-        setMe(user);
-        setProblem(null);
-        if (user) saveCurrentUser(user);
-        add("system", `ต่อติดด้วย ${tokenFor(name)}: server บอกว่าเป็น ${user ? user.name : "(ไม่รู้ว่าใคร)"}`);
-      })
-      .catch((error: Error) => {
-        if (!alive) return;
-        setMe(null);
-        setProblem(error.message);
-        saveCurrentUser(null);
-        add("system", `ต่อด้วย ${tokenFor(name)} ไม่ได้: ${error.message}`);
-      });
-    return () => {
-      alive = false;
-      opened?.close();
-      setSocket(null);
-    };
-  }, [name, add]);
+    if (!token) return;
+    setPick((current) => current ?? name);
+    return start(API_URL, token);
+  }, [name, start, token]);
+
+  const logOutcome = useEffectEvent(() => {
+    if (problem !== null) {
+      saveCurrentUser(null);
+      add("system", `ต่อด้วย ${token} ไม่ได้: ${problem}`);
+    } else {
+      if (me) saveCurrentUser(me);
+      add("system", `ต่อติดด้วย ${token}: server บอกว่าเป็น ${me?.name ?? "(ไม่รู้ว่าใคร)"}`);
+    }
+  });
 
   useEffect(() => {
-    if (!socket) return;
-    const onSaid = (said: Said) => setFeed((old) => [said, ...old].slice(0, 8));
-    socket.on("said", onSaid);
-    return () => {
-      socket.off("said", onSaid);
-    };
-  }, [socket]);
+    if (outcome) logOutcome();
+    else if (socket) connect();
+  }, [socket, outcome, connect]);
 
   const send = () => {
-    if (!socket?.connected) {
+    const result = sendSay(text, spoof ? "Alice" : undefined);
+    if (result === "disconnected") {
       add("system", "ยังไม่ได้ต่อ server (เลือกผู้ใช้หรือยัง? รัน pnpm dev หรือยัง?)");
       return;
     }
-    sendSay(socket, text, spoof ? "Alice" : undefined);
+    if (result === "unknown-user") {
+      add("system", "server ยังไม่ยืนยันผู้ใช้ (ทำข้อ 1 แล้วหรือยัง?)");
+      return;
+    }
     setText("");
   };
 

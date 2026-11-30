@@ -3,20 +3,23 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import { io, type Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { connectAs, whoAmI } from './client.ts';
+import { useLesson } from './client.ts';
 import Lesson14Module, { findUser, Lesson14Gateway, REJECTED, type Said } from './server.ts';
 
-const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
+const exercise = exercises(import.meta.url, ['client.ts', 'server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
 
 beforeAll(async () => {
   server = await startLesson(Lesson14Module);
 });
 afterEach(() => {
+  useLesson.getState().socket?.close();
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.setState(initialState, true);
 });
 afterAll(() => server.close());
 
@@ -62,15 +65,17 @@ async function tinyServer() {
 it('ตัวอย่าง: findUser หาผู้ใช้จาก token ในตาราง', () => {
   console.log("findUser('token-alice') ได้:", findUser('token-alice'));
   console.log("findUser('token-mallory') ได้:", findUser('token-mallory'));
-  expect(findUser('token-alice')).toEqual({ id: 1, name: 'Alice' });
-  expect(findUser('token-mallory')).toBeNull();
-  expect(findUser(undefined)).toBeNull();
+  expect(findUser('token-alice'), 'token-alice ควรเจอ Alice (ดูตาราง tokens)').toEqual({ id: 1, name: 'Alice' });
+  expect(findUser('token-mallory'), 'token ที่ไม่อยู่ในตารางควรได้ null').toBeNull();
+  expect(findUser(undefined), 'ถ้าไม่มี token ควรได้ null').toBeNull();
 });
 
 it('ตัวอย่าง: middleware ที่ไม่เรียก next() ทำให้ client ค้าง (ไม่มีทั้ง connect และ connect_error)', async () => {
   const tiny = await tinyServer();
+  let entered = false;
   tiny.ioServer.of('/forgot').use((_socket, _next) => {
     // ลืมเรียก next(): ไม่ผ่าน ไม่ปฏิเสธ
+    entered = true;
   });
   try {
     const socket = io(tiny.url + '/forgot', { forceNew: true, transports: ['websocket'], reconnection: false, auth: { token: 'token-alice' } });
@@ -78,12 +83,13 @@ it('ตัวอย่าง: middleware ที่ไม่เรียก next(
     const events: string[] = [];
     socket.on('connect', () => events.push('connect'));
     socket.on('connect_error', (error) => events.push('connect_error: ' + error.message));
+    await vi.waitFor(() => expect(entered, 'check ต้องต่อถึง middleware ของ /forgot ก่อน (ดูชื่อ namespace)').toBe(true), { timeout: 2000 });
     await sleep(1000);
     console.log('ลืม next() แล้วรอ 1000 ms ได้:', { connected: socket.connected, events });
-    expect(socket.connected).toBe(false);
-    expect(events).toEqual([]);
+    expect(socket.connected, 'middleware ยังไม่เรียก next() จึงยังต่อติดไม่ได้').toBe(false);
+    expect(events, 'เมื่อไม่มีการเรียก next จะยังไม่มีทั้ง connect และ connect_error').toEqual([]);
   } finally {
-    tiny.close();
+    await tiny.close();
   }
 });
 
@@ -92,11 +98,13 @@ it('ตัวอย่าง: whoAmI ถาม server ว่าเราเป�
   try {
     const socket = await connectTo(tiny.url, '/lesson14', undefined, { token: 'token-alice' });
     opened.push(socket);
-    const me = await whoAmI(socket);
-    console.log('whoAmI ได้:', me);
-    expect(me).toEqual({ id: 1, name: 'Alice' });
+    useLesson.setState({ socket });
+    const outcome = await useLesson.getState().whoAmI();
+    console.log('whoAmI ได้:', 'user' in outcome ? outcome.user : outcome.problem);
+    expect(outcome, 'whoAmI ควรอ่านผู้ใช้จาก ack ของ whoami (ดูชื่อ event และฟิลด์ user)').toEqual({ user: { id: 1, name: 'Alice' } });
+    expect(useLesson.getState().outcome, 'ตรวจว่า whoAmI เก็บผล ack ใน state ด้วย').toEqual(outcome);
   } finally {
-    tiny.close();
+    await tiny.close();
   }
 });
 
@@ -106,7 +114,9 @@ exercise(1, 'authenticate ให้ token ที่รู้จักผ่า�
   expect(alice.result, 'ค้าง: ไม่มีทั้ง connect และ connect_error ภายใน 1.5 วินาที (ตอน token ถูก เรียก next() หรือยัง?)').not.toBe('ค้าง');
   expect(alice, 'Alice ใช้ token ที่ถูกต้อง ควรต่อได้ (อ่าน token จาก socket.handshake.auth.token หรือเปล่า? ไม่ใช่ query)').toMatchObject({ result: 'connect' });
   if (alice.result !== 'connect') return;
-  const me = await whoAmI(alice.socket).catch((error: Error) => `whoami ไม่ตอบ (${error.message})`);
+  useLesson.setState({ socket: alice.socket });
+  const outcome = await useLesson.getState().whoAmI();
+  const me = 'user' in outcome ? outcome.user : outcome.problem;
   console.log("Alice ถาม 'whoami' ได้:", me);
   expect(me, 'server ควรรู้ว่าเป็น Alice (เก็บผู้ใช้จาก findUser ไว้ที่ socket.data.user หรือยัง?)').toEqual({ id: 1, name: 'Alice' });
 
@@ -139,26 +149,43 @@ exercise(2, 'stamp ใช้ชื่อจาก client.data.user ไม่ใ�
   expect(gateway.stamp(asBob, { text: '   ' }), 'text ว่างควรได้ null (ไม่ส่งข้อความว่างต่อ)').toBeNull();
 });
 
-exercise(3, 'connectAs ต่อพร้อม auth.token แล้วคืน socket หรือ reject ด้วยข้อความของ server', async () => {
+exercise(3, 'start ต่อพร้อม auth.token และแสดงผลการต่อจาก server', async () => {
   const tiny = await tinyServer();
   try {
-    const ok = await Promise.race([connectAs(tiny.url, 'token-alice').then((socket) => ({ socket }), (error: Error) => ({ error })), sleep(2000).then(() => ({ hang: true }))]);
-    if ('socket' in ok) opened.push(ok.socket);
-    console.log("connectAs(url, 'token-alice') ได้:", 'socket' in ok ? `socket ที่ connected = ${ok.socket.connected}` : 'error' in ok ? `reject: ${ok.error.message}` : 'ค้าง');
-    console.log('server จิ๋วเห็น handshake:', JSON.stringify(tiny.seen[0] ?? null));
-    expect('hang' in ok, "ค้าง: ไม่ resolve ภายใน 2 วินาที (รอ 'connect' ด้วย socket.once หรือยัง? ชื่อ event สะกดถูกไหม)").toBe(false);
-    expect(tiny.seen[0]?.queryToken, 'token ไม่ควรไปใน query string (?token=...) ให้ใส่ในตัวเลือก auth ของ io()').toBeUndefined();
-    expect(tiny.seen[0]?.auth, 'server ควรได้ token ใน handshake.auth: io(url + namespace, { auth: { token } }) (ต่อ namespace /lesson14 หรือเปล่า?)').toEqual({ token: 'token-alice' });
-    expect('socket' in ok && ok.socket.connected, 'token ถูก ควรได้ socket ที่ต่อติดแล้ว (resolve ตอน connect)').toBe(true);
+    const stop = useLesson.getState().start(tiny.url, 'token-alice');
+    try {
+      const socket = useLesson.getState().socket;
+      expect(socket?.active, 'start ควรสร้าง socket ที่ยังไม่เริ่มต่อ (ตั้ง autoConnect ให้รอหน้าเว็บเรียก connect)').toBe(false);
+      useLesson.getState().connect();
+      await vi.waitFor(() => {
+        expect(tiny.seen[0], 'server ควรเห็น handshake (ต่อเข้า namespace /lesson14 หรือยัง?)').toBeDefined();
+      }, { timeout: 2000 });
+      console.log('server จิ๋วเห็น handshake:', JSON.stringify(tiny.seen[0]));
+      expect(tiny.seen[0]?.queryToken, 'ให้ใส่ token ใน auth ของ io() (ตอนนี้ server เห็น token ใน query string)').toBeUndefined();
+      expect(tiny.seen[0]?.auth, 'server ควรได้ token ใน handshake.auth (ส่ง token ผ่านตัวเลือก auth ของ io() หรือยัง?)').toEqual({ token: 'token-alice' });
+      await vi.waitFor(() => {
+        expect(useLesson.getState().outcome, 'token ถูกควรต่อได้และ whoami ควรตอบว่าเป็น Alice (ดูผล connect และ auth)').toEqual({ user: { id: 1, name: 'Alice' } });
+      }, { timeout: 3000 });
+      console.log("start ด้วย 'token-alice' ได้:", useLesson.getState().outcome);
+      expect(socket?.connected, 'เมื่อ token ถูกต้อง socket ควรต่อติด').toBe(true);
+    } finally {
+      stop();
+    }
 
-    const bad = await Promise.race([connectAs(tiny.url, 'token-mallory').then((socket) => ({ socket }), (error: unknown) => ({ error })), sleep(2000).then(() => ({ hang: true }))]);
-    if ('socket' in bad) opened.push(bad.socket);
-    const message = 'error' in bad && bad.error instanceof Error ? bad.error.message : String('error' in bad ? bad.error : '');
-    console.log("connectAs(url, 'token-mallory') ได้:", 'error' in bad ? `reject: ${message}` : 'socket' in bad ? 'socket (ไม่ควรได้)' : 'ค้าง');
-    expect('hang' in bad, "ค้าง: token ผิดไม่มี 'connect' มา ต้องฟัง 'connect_error' แล้ว reject").toBe(false);
-    expect('error' in bad, 'token ผิดควร reject ไม่ใช่ resolve').toBe(true);
-    expect(message, 'ข้อความของ Error ควรเป็นข้อความเดียวกับที่ server ส่งมา (err.message ของ connect_error)').toBe('token ใช้ไม่ได้ (จาก server จิ๋ว)');
+    const stopRejected = useLesson.getState().start(tiny.url, 'token-mallory');
+    try {
+      const socket = useLesson.getState().socket;
+      useLesson.getState().connect();
+      await vi.waitFor(() => {
+        expect(useLesson.getState().outcome, 'token ผิดควรได้ข้อความที่ server ส่งมาใน connect_error').toEqual({ problem: 'token ใช้ไม่ได้ (จาก server จิ๋ว)' });
+      }, { timeout: 2000 });
+      console.log("start ด้วย 'token-mallory' ได้:", useLesson.getState().outcome);
+      expect(socket?.connected, 'token ผิดไม่ควรต่อติด (ดู auth ที่ส่งไป)').toBe(false);
+      expect(socket?.active, 'ปิด socket ที่ถูกปฏิเสธใน connect_error เพื่อหยุดการต่อ').toBe(false);
+    } finally {
+      stopRejected();
+    }
   } finally {
-    tiny.close();
+    await tiny.close();
   }
 });
