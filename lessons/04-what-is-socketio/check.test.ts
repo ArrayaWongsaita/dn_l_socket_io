@@ -1,9 +1,11 @@
 // check ของบท 04 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 04
+import { readFileSync } from 'node:fs';
 import { io, type Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
 import { connectLesson, sayHello, waitForConnect } from './client.ts';
 import Lesson04Module from './server.ts';
+import { useLesson } from './store.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
@@ -14,6 +16,7 @@ beforeAll(async () => {
 });
 afterEach(() => {
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.getState().socket?.close();
 });
 afterAll(() => server.close());
 
@@ -27,20 +30,30 @@ function lessonSocket(): Socket {
 // ส่ง event แล้วรอคำตอบไม่เกิน 1 วินาที; ไม่มีคำตอบได้ '(ไม่มีคำตอบ)'
 const ask = (socket: Socket, event: string) => socket.timeout(1000).emitWithAck(event).catch(() => '(ไม่มีคำตอบ)');
 
-it('ตัวอย่าง: sayHello ส่ง event hello แล้วได้คำตอบ (และดูว่าต่อด้วย transport อะไร)', async () => {
+it('ตัวอย่าง: sayHello ส่ง event hello แล้วได้คำตอบ', async () => {
   const socket = lessonSocket();
-  const transports: string[] = [];
-  socket.io.on('open', () => {
-    transports.push(socket.io.engine.transport.name);
-    socket.io.engine.once('upgrade', (transport) => transports.push(transport.name));
-  });
   await waitFor(socket, 'connect', 2000);
-  for (let waited = 0; transports.length < 2 && waited < 2000; waited += 20) await sleep(20);
-  console.log('ต่อครั้งแรกด้วย:', transports[0]);
-  console.log('แล้ว upgrade เป็น:', transports[1]);
   const reply = await sayHello(socket);
   console.log('sayHello ได้:', reply);
   expect(reply).toBe('สวัสดีจาก server บท 04');
+});
+
+// ตัวอย่างนี้ใช้ store ของหน้าเว็บ ซึ่งเรียก connectLesson กับ waitForConnect (ข้อ 2 และ 3) จึงรอให้ทำสองข้อนั้นก่อน
+const clientSource = readFileSync(new URL('./client.ts', import.meta.url), 'utf8');
+const answered = !/^\s*todo\(\s*[23]\s*\)/m.test(clientSource);
+
+it.skipIf(!answered)(`ตัวอย่าง: store ต่อ server แล้ว transport เปลี่ยนจาก polling เป็น websocket${answered ? '' : ' (รอข้อ 2 และ 3)'}`, async () => {
+  const seen: string[] = [];
+  useLesson.subscribe((state) => seen.push(state.transport));
+  useLesson.getState().connect(server.url);
+  await vi.waitFor(() => expect(useLesson.getState().transport).toBe('websocket'), { timeout: 3000 });
+  const [, first, second] = [...new Set(seen)];
+  console.log('ต่อครั้งแรกด้วย:', first);
+  console.log('แล้ว upgrade เป็น:', second);
+  expect(useLesson.getState().id, 'store ควรเก็บ socket.id ไว้ใน state หลังต่อติด').not.toBe('');
+  await useLesson.getState().ask('hello');
+  console.log('reply ใน store:', useLesson.getState().reply);
+  expect(useLesson.getState().reply).toBe('สวัสดีจาก server บท 04');
 });
 
 exercise(1, "gateway ตอบ event 'ping' ด้วย 'pong'", async () => {
