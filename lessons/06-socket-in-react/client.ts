@@ -1,53 +1,65 @@
-import { io, type Socket } from 'socket.io-client';
+// บท 06: Socket ใน React (ฝั่ง client)
+// ฝึก: สร้าง socket แบบยังไม่ต่อ ติดและถอด listener แล้วคืน cleanup ให้ React
+// React เรียก setup → cleanup → setup อีกรอบตอนเปิด Strict Mode ในโหมด dev
+// state: socket (สายของหน้านี้), connected (สถานะ), welcomes (ข้อความต้อนรับที่ได้รับ)
+// start: สร้าง socket ติด listener และคืน cleanup  ← เขียนข้อ 1–3 ที่นี่
+// connect: เปิดสายหลัง log เริ่มฟัง event
+// ตัวอย่าง: askOnline ถาม server ว่าตอนนี้มีสายต่ออยู่กี่สาย (เขียนไว้ให้แล้ว)
+
+import type { Socket } from 'socket.io-client';
+import { create } from 'zustand';
 import { todo } from '../../kit/todo.ts';
 
-// บท 06: Socket ใน React (ฝั่ง client)
-//
-// ฝึก: io() กับ option autoConnect, socket.on / socket.off, socket.connect / socket.disconnect, cleanup
-//
-// component ของ React ถูกเรียกใหม่ทุกครั้งที่ render จึงห้ามเรียก io() ตรงๆ ในตัว component
-// hook useLessonSocket (use-lesson-socket.ts) เก็บ socket ไว้ข้าม render แล้วเรียก startSocket ใน useEffect
-// startSocket ติด listener ก่อน แล้วค่อยสั่งต่อ และคืน cleanup ที่ถอด listener (off) และตัดสาย (disconnect)
-// ตอน dev React Strict Mode จะ mount → cleanup → mount อีกรอบ: cleanup ไม่ครบ listener จะซ้อน และข้อความขึ้นซ้ำ
-//
-// ตัวอย่าง: ถาม server ว่าตอนนี้มีสายต่ออยู่กี่สาย (เขียนเสร็จแล้ว)
-//   return socket.emitWithAck('online');
-export function askOnline(socket: Socket): Promise<number> {
-  return socket.emitWithAck('online');
-}
-
-// ฟังก์ชันที่หน้าเว็บอยากให้ถูกเรียก เมื่อ event แต่ละชื่อมาถึง
-export type LessonHandlers = {
-  onConnect: () => void;
-  onDisconnect: (reason: string) => void;
-  onWelcome: (message: string) => void;
+type LessonState = {
+  socket: Socket | null;
+  connected: boolean;
+  welcomes: string[];
+  start: (baseUrl: string) => () => void;
+  connect: () => void;
+  askOnline: () => Promise<number>;
 };
 
-// ข้อ 1: สร้าง socket ของ namespace lesson06 ที่ baseUrl โดยยังไม่ให้มันเริ่มต่อเอง แล้วคืน socket นั้น
-// แนวทาง: io() รับ option เป็นตัวที่สอง มี option ที่ปิดการต่อเองตอนสร้าง (socket จะรอจนมีคนเรียก socket.connect())
-export function createLessonSocket(baseUrl: string): Socket {
-  // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
-  todo(1);
-  void baseUrl;
-  return null as unknown as Socket;
-}
+export const useLesson = create<LessonState>((set, get) => ({
+  socket: null,
+  connected: false,
+  welcomes: [],
 
-// ข้อ 2: ติด handlers เข้ากับ event 'connect', 'disconnect' และ 'welcome' แล้วคืนฟังก์ชัน detach ที่ถอดทั้งสามออก
-// แนวทาง: socket.on(ชื่อ, ฟังก์ชัน) ติด listener ส่วน socket.off ถอด: ส่งทั้งชื่อ event และฟังก์ชันตัวเดียวกับที่ติดไว้
-export function attach(socket: Socket, handlers: LessonHandlers): () => void {
-  // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
-  todo(2);
-  void socket;
-  void handlers;
-  return () => {};
-}
+  start: (baseUrl) => {
+    // ข้อ 1: สร้าง socket ของ namespace lesson06 แบบยังไม่ต่อเอง แล้วเก็บลง state
+    // แนวทาง: ดู option ตัวที่สองของ io() ที่ปิดการต่อเอง แล้วเก็บไว้ใน state ชื่อ socket
+    // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
+    todo(1);
+    void baseUrl;
 
-// ข้อ 3: เริ่มใช้ socket แบบที่ useEffect ต้องการ: ติด handlers ก่อน แล้วสั่งต่อ และคืน cleanup ที่เก็บกวาดทุกอย่างที่ทำไว้
-// แนวทาง: ใช้ attach จากข้อ 2 แล้วสั่งต่อ; cleanup ต้องย้อนทั้งสองอย่าง (React เรียกมันตอน unmount และตอน Strict Mode ลอง mount ซ้ำ)
-export function startSocket(socket: Socket, handlers: LessonHandlers): () => void {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void socket;
-  void handlers;
-  return () => {};
-}
+    const socket = get().socket;
+    if (!socket) return () => {};
+
+    const onConnect = () => set({ connected: true });
+    const onDisconnect = () => set({ connected: false });
+    const onWelcome = (message: string) =>
+      set((state) => ({ welcomes: [...state.welcomes, message] }));
+
+    // ข้อ 2: ติด listener ของ connect, disconnect และ welcome
+    // แนวทาง: ใช้ on กับชื่อ event และ callback ที่เตรียมไว้ด้านบน
+    // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
+    todo(2);
+    void onConnect;
+    void onDisconnect;
+    void onWelcome;
+
+    return () => {
+      // ข้อ 3: ถอด listener ทั้งสามตัว แล้วตัดสาย
+      // แนวทาง: ส่งชื่อ event และ callback ตัวเดิมให้ off เพื่อให้ listener ของ log ยังอยู่
+      // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+      todo(3);
+
+      set({ socket: null, connected: false, welcomes: [] });
+    };
+  },
+
+  connect: () => {
+    get().socket?.connect();
+  },
+
+  askOnline: () => get().socket!.emitWithAck('online'),
+}));

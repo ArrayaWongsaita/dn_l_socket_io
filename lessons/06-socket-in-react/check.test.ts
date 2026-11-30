@@ -1,134 +1,129 @@
 // check ของบท 06 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 06
-import { io, type Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
-import { askOnline, attach, createLessonSocket, type LessonHandlers, startSocket } from './client.ts';
+import { readFileSync } from 'node:fs';
+import type { Socket } from 'socket.io-client';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { collect, connectTo, exercises, startLesson } from '../../kit/check.ts';
+import { useLesson } from './client.ts';
 import Lesson06Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
+const source = readFileSync(new URL('./client.ts', import.meta.url), 'utf8');
+const pending = (n: number) => new RegExp(`^\\s*todo\\(\\s*${n}\\s*\\)`, 'm').test(source);
 let server: Awaited<ReturnType<typeof startLesson>>;
-const opened: Socket[] = [];
+const opened = new Set<Socket>();
+const initialState = useLesson.getState();
 
 beforeAll(async () => {
   server = await startLesson(Lesson06Module);
 });
 afterEach(() => {
-  opened.splice(0).forEach((socket) => socket.close());
+  const socket = useLesson.getState().socket;
+  if (socket) opened.add(socket);
+  for (const socket of opened) socket.close();
+  opened.clear();
+  useLesson.setState(initialState, true);
 });
 afterAll(() => server.close());
 
-// socket ของ check เอง: namespace lesson06 ยังไม่ต่อ และไม่ reconnect
-function lessonSocket(): Socket {
-  const socket = io(`${server.url}/lesson06`, { forceNew: true, autoConnect: false, reconnection: false });
-  opened.push(socket);
+// ต่อสายของ check เอง เพื่อให้ตัวอย่างและข้ออื่นรันได้แม้ยังไม่ได้ทำข้อ 1
+async function probe() {
+  const socket = await connectTo(server.url, '/lesson06');
+  opened.add(socket);
   return socket;
 }
 
-// handlers ที่จดว่าแต่ละ event มากี่ครั้ง (แทน setState ของหน้าเว็บ)
-function counting() {
-  const seen = { connect: 0, disconnect: 0, welcome: [] as string[] };
-  const handlers: LessonHandlers = {
-    onConnect: () => seen.connect++,
-    onDisconnect: () => seen.disconnect++,
-    onWelcome: (message) => seen.welcome.push(message),
-  };
-  return { seen, handlers };
+async function start() {
+  if (pending(1)) {
+    const fixture = await probe();
+    fixture.disconnect();
+    useLesson.setState({ socket: fixture });
+  }
+  const stop = useLesson.getState().start(server.url);
+  const socket = useLesson.getState().socket;
+  if (socket) opened.add(socket);
+  expect(socket, 'start ควรเก็บ socket ลง state (ตรวจการ set ค่า socket ในข้อ 1)').toBeTruthy();
+  return { socket: socket!, stop };
 }
 
-// จำนวน listener ของ event หนึ่งชื่อบน socket
+const until = { timeout: 2500 };
 const count = (socket: Socket, event: string) => socket.listeners(event).length;
 
-// ต่อ socket อีกตัวไปถามว่า server มีสายต่ออยู่กี่สาย (รวมตัวที่ถามด้วย) รอจนตัวเลขนิ่ง
-async function onlineNow(expected: number): Promise<number> {
-  const probe = await connectTo(server.url, '/lesson06');
-  opened.push(probe);
-  let online = await askOnline(probe);
-  for (let waited = 0; online !== expected && waited < 2000; waited += 50) {
-    await sleep(50);
-    online = await askOnline(probe);
-  }
-  return online;
-}
-
 it('ตัวอย่าง: askOnline ถาม server ว่าต่ออยู่กี่สาย', async () => {
-  const probe = await connectTo(server.url, '/lesson06');
-  opened.push(probe);
-  const online = await askOnline(probe);
+  useLesson.setState({ socket: await probe() });
+  const online = await useLesson.getState().askOnline();
   console.log('askOnline ได้:', online);
-  expect(online).toBe(1);
+  expect(online, 'มีสายของตัวที่ถามสายเดียว server ควรตอบ 1 (ส่ง event online หรือยัง?)').toBe(1);
 });
 
-it('ตัวอย่างที่ผิด: effect ที่ไม่คืน cleanup แล้ว Strict Mode เรียกมันสองรอบ', async () => {
-  const socket = lessonSocket();
+it('ตัวอย่างที่ผิด: effect ที่ติด listener ซ้ำโดยไม่ cleanup', async () => {
+  const socket = await probe();
+  socket.disconnect();
   const welcomes: string[] = [];
   const effect = () => {
     socket.on('welcome', (message: string) => welcomes.push(message));
     socket.connect();
-  }; // ไม่คืน cleanup
-  effect(); // mount
-  effect(); // Strict Mode: mount อีกรอบ (ไม่มี cleanup ให้เรียกก่อน)
-  await waitFor(socket, 'connect', 2000);
-  await sleep(300);
+  };
+  effect();
+  effect();
+  await vi.waitFor(() => {
+    expect(welcomes, 'ติด listener ซ้ำสองตัว บนสายเดียว welcome จึงขึ้นสองครั้ง').toHaveLength(2);
+  }, until);
   console.log('ไม่มี cleanup: listener ของ welcome มี', count(socket, 'welcome'), 'ตัว');
   console.log('ไม่มี cleanup: welcome ขึ้น', welcomes.length, 'ครั้ง');
-  expect(welcomes.length).toBe(2);
 });
 
-exercise(1, 'createLessonSocket สร้าง socket ของ lesson06 ที่ยังไม่ต่อเอง', async () => {
-  const socket = createLessonSocket(server.url);
-  expect(socket, 'createLessonSocket ควรคืน socket ที่ได้จาก io()').toBeTruthy();
-  opened.push(socket);
-  const namespace = (socket as unknown as { nsp: string }).nsp; // ชื่อ namespace ที่ socket นี้จะต่อ
-  expect(namespace, 'socket ควรเป็นของ namespace /lesson06 (ถ้าได้ "/" แปลว่าลืมต่อชื่อ namespace ท้าย url ถ้าได้ชื่ออื่น ดูการสะกด)').toBe('/lesson06');
-  await sleep(300);
-  expect(socket.active, 'socket ยังไม่ควรเริ่มต่อเองก่อนมีคนเรียก connect() (ถ้าต่อเองแล้ว ดู option ตัวที่สองของ io())').toBe(false);
-  socket.connect();
-  await waitFor(socket, 'connect', 2000).catch(() => undefined);
-  expect(socket.connected, 'พอเรียก socket.connect() แล้ว socket ควรต่อติด').toBe(true);
+exercise(1, 'start สร้าง socket ของ lesson06 ที่ยังไม่ต่อเอง', async () => {
+  const { socket } = await start();
+  const namespace = (socket as unknown as { nsp: string }).nsp;
+  expect(namespace, 'socket ควรอยู่ใน /lesson06 (ถ้าได้ "/" ดูท้าย URL ที่ส่งให้ io())').toBe('/lesson06');
+  expect(socket.active, 'socket ยังไม่ควรเริ่มต่อเอง (ดู option ตัวที่สองของ io())').toBe(false);
+  useLesson.getState().connect();
+  await vi.waitFor(() => {
+    expect(socket.connected, 'พอเรียก connect แล้วควรต่อติด (ดู namespace และ URL ของ server)').toBe(true);
+  }, until);
 });
 
-exercise(2, 'attach ติด listener ครบสาม event และ detach ถอดเฉพาะของตัวเอง', async () => {
-  const socket = lessonSocket();
-  const other = () => {}; // listener ของคนอื่นบน socket เดียวกัน (เช่น log ของหน้าเว็บ)
-  socket.on('connect', other);
-  const { seen, handlers } = counting();
+exercise(2, 'start ติด listener ครบสาม event และอัปเดต state', async () => {
+  const { socket } = await start();
+  expect(count(socket, 'connect'), "ควรมี listener ของ 'connect' 1 ตัว (ดูชื่อ event และ onConnect)").toBe(1);
+  expect(count(socket, 'disconnect'), "ควรมี listener ของ 'disconnect' 1 ตัว (ดูชื่อ event และ onDisconnect)").toBe(1);
+  expect(count(socket, 'welcome'), "ควรมี listener ของ 'welcome' 1 ตัว (ดูชื่อ event และ onWelcome)").toBe(1);
 
-  const detach = attach(socket, handlers);
-  expect(count(socket, 'connect') - 1, "หลัง attach ควรมี listener ของ 'connect' เพิ่ม 1 ตัว (ได้ 0 ดูชื่อ event)").toBe(1);
-  expect(count(socket, 'disconnect'), "หลัง attach ควรมี listener ของ 'disconnect' 1 ตัว (ได้ 0 ดูชื่อ event)").toBe(1);
-  expect(count(socket, 'welcome'), "หลัง attach ควรมี listener ของ 'welcome' 1 ตัว (ได้ 0 ดูชื่อ event ที่ server ส่ง)").toBe(1);
-
-  socket.connect();
-  await waitFor(socket, 'connect', 2000);
-  for (let waited = 0; seen.welcome.length === 0 && waited < 1000; waited += 20) await sleep(20);
-  expect(seen.connect, 'ต่อติดแล้ว onConnect ควรถูกเรียก 1 ครั้ง').toBe(1);
-  expect(seen.welcome, 'ต่อติดแล้ว onWelcome ควรได้ข้อความ welcome จาก server 1 ข้อความ').toHaveLength(1);
-
-  detach();
-  expect(socket.listeners('connect'), "detach ควรเหลือ listener ของคนอื่นไว้ (ถ้าหายไปด้วย แปลว่าเรียก off โดยไม่ส่งฟังก์ชัน: มันถอดทุกตัวของ event นั้น)").toEqual([other]);
-  expect(count(socket, 'disconnect') + count(socket, 'welcome'), 'detach ควรถอด listener ของ disconnect และ welcome ออกด้วย').toBe(0);
+  useLesson.getState().connect();
+  await vi.waitFor(() => {
+    const { connected, welcomes } = useLesson.getState();
+    expect(connected, 'ต่อติดแล้ว connected ควรเป็น true (ส่ง onConnect ให้ on หรือยัง?)').toBe(true);
+    expect(welcomes, 'ควรเก็บ welcome จาก server 1 ข้อความ (ตรวจชื่อ event และ callback)').toHaveLength(1);
+  }, until);
   socket.disconnect();
-  expect(seen.disconnect, 'detach แล้ว onDisconnect ไม่ควรถูกเรียกอีก (ถอดด้วยฟังก์ชันตัวเดียวกับที่ติดไว้หรือยัง?)').toBe(0);
-
-  attach(socket, handlers)();
-  expect(count(socket, 'welcome'), 'attach แล้ว detach อีกรอบ ควรไม่เหลือ listener ของ welcome ค้าง').toBe(0);
+  expect(useLesson.getState().connected, 'ตัดสายแล้ว connected ควรเป็น false (ตรวจ listener disconnect)').toBe(false);
 });
 
-exercise(3, 'startSocket ต่อเอง และ cleanup เก็บกวาดครบ แม้ Strict Mode เรียกสองรอบ', async () => {
-  const socket = lessonSocket();
-  const { seen, handlers } = counting();
+exercise(3, 'cleanup ถอด listener ของบทและตัดสายเมื่อ effect เริ่มใหม่', async () => {
+  const first = await start();
+  const other = () => {};
+  first.socket.on('connect', other);
+  first.stop();
+  expect(first.socket.listeners('connect'), 'cleanup ต้องเหลือ listener ของ log ไว้ (ส่งฟังก์ชันตัวเดิมให้ off หรือยัง?)').toEqual([other]);
+  expect(count(first.socket, 'disconnect') + count(first.socket, 'welcome'), 'cleanup ต้องถอด listener ของ disconnect และ welcome ด้วย').toBe(0);
 
-  const first = startSocket(socket, handlers); // mount
-  first(); // Strict Mode: cleanup
-  const cleanup = startSocket(socket, handlers); // mount อีกรอบ
-  await waitFor(socket, 'connect', 2000).catch(() => undefined);
-  expect(socket.connected, 'startSocket ควรสั่ง socket.connect() หลังติด listener').toBe(true);
-  for (let waited = 0; seen.welcome.length === 0 && waited < 1000; waited += 20) await sleep(20);
-  await sleep(200);
-  expect(seen.welcome.length, 'welcome ควรขึ้นครั้งเดียว (ได้ 0: ยังไม่ได้ attach; ได้ 2: cleanup รอบแรกไม่ได้ถอด listener เลยซ้อนกัน)').toBe(1);
+  const second = await start();
+  const welcomes = collect<string>(second.socket, 'welcome');
+  useLesson.getState().connect();
+  await vi.waitFor(() => {
+    expect(welcomes, 'หลังเริ่มใหม่ควรได้รับ welcome ครั้งเดียว (ตรวจว่าต่อและ cleanup ครบ)').toHaveLength(1);
+    if (!pending(2)) {
+      expect(useLesson.getState().welcomes, 'store ควรเก็บ welcome แค่ครั้งเดียวหลังเริ่มใหม่ (ตรวจ listener ซ้ำ)').toHaveLength(1);
+    }
+  }, until);
+  expect(await useLesson.getState().askOnline(), 'หลังเริ่มรอบใหม่ server ควรเห็นสายเดียว (รอบแรกยังต่อค้างหรือเปล่า?)').toBe(1);
 
-  cleanup(); // unmount
-  expect(socket.connected, 'cleanup ควรตัดสายด้วย (ยังต่ออยู่: ลืม socket.disconnect())').toBe(false);
-  expect(count(socket, 'connect') + count(socket, 'disconnect') + count(socket, 'welcome'), 'cleanup ควรถอด listener ทุกตัวที่ startSocket ติดไว้').toBe(0);
-  expect(await onlineNow(1), 'หลัง cleanup server ควรเหลือแค่สายของตัวที่ถาม (สายของ startSocket ควรปิดแล้ว)').toBe(1);
+  second.stop();
+  expect(second.socket.connected, 'cleanup ควรตัดสาย (เรียก disconnect หรือยัง?)').toBe(false);
+  expect(useLesson.getState().socket, 'หลัง cleanup state ควรคืนค่า socket เป็น null').toBeNull();
+  const onlineProbe = await probe();
+  await vi.waitFor(async () => {
+    const online = await onlineProbe.timeout(500).emitWithAck('online');
+    expect(online, 'หลัง cleanup server ควรเหลือแค่สายของตัวที่ถาม (ตรวจ disconnect)').toBe(1);
+  }, until);
 });
