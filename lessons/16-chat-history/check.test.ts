@@ -6,10 +6,10 @@ import type { AddressInfo } from 'node:net';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
-import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
+import { collect, connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
 import { joinRoom } from '../15-chat-rooms/client.ts';
-import { fetchHistory, fetchRooms, HISTORY_LIMIT, mergeById, sendMessage } from './client.ts';
-import Lesson16Module, { type SavedMessage, type SendReply } from './server.ts';
+import { HISTORY_LIMIT, useLesson } from './client.ts';
+import Lesson16Module, { ChatGateway, type SavedMessage, type SendReply } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
 // ทุกข้อความที่ check นี้เก็บขึ้นต้นด้วยป้ายนี้ จึงลบเฉพาะของตัวเองได้
@@ -17,13 +17,20 @@ const MARK = '[check16]';
 let server: Awaited<ReturnType<typeof startLesson>>;
 let prisma: PrismaService;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
+let stop: (() => void) | undefined;
 
 beforeAll(async () => {
   server = await startLesson(Lesson16Module);
   prisma = server.app.get(PrismaService);
 });
 afterEach(() => {
+  stop?.();
+  stop = undefined;
+  const { socket } = useLesson.getState();
+  if (socket && !opened.includes(socket)) socket.close();
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.setState(initialState, true);
 });
 afterAll(async () => {
   await prisma?.message.deleteMany({ where: { text: { startsWith: MARK } } });
@@ -39,7 +46,7 @@ async function as(name: string) {
 }
 
 // ถาม condition ซ้ำทุก 20 ms จนเป็นจริง หรือครบเวลา
-async function until(condition: () => boolean, timeoutMs = 2000): Promise<boolean> {
+async function until(condition: () => boolean, timeoutMs = 3000): Promise<boolean> {
   for (let waited = 0; waited < timeoutMs; waited += 20) {
     if (condition()) return true;
     await sleep(20);
@@ -50,21 +57,47 @@ async function until(condition: () => boolean, timeoutMs = 2000): Promise<boolea
 const short = (messages: SavedMessage[]) => messages.map((m) => `${m.from}: ${m.text}`);
 
 it('ตัวอย่าง: GET /lesson16/rooms อ่านชื่อห้องจากฐานข้อมูล', async () => {
-  const rooms = await fetchRooms(server.url);
+  await useLesson.getState().fetchRooms(server.url);
+  const { rooms } = useLesson.getState();
   console.log('fetchRooms ได้:', rooms);
   expect(rooms, 'ตาราง Room ควรมี General, Random, Tech (รัน pnpm db:seed หรือยัง?)').toEqual(['General', 'Random', 'Tech']);
 });
 
-it('ตัวอย่าง: mergeById ตัดข้อความที่มาซ้ำทั้งสองทาง', () => {
+it('ตัวอย่าง: enter รวมประวัติกับข้อความสดโดยไม่ซ้ำ id', async () => {
   const at = '2026-11-29T09:00:00.000Z';
   const history: SavedMessage[] = [1, 2, 3].map((id) => ({ id, room: 'General', from: 'Alice', text: `ข้อความ ${id}`, at }));
   const live: SavedMessage[] = [3, 4].map((id) => ({ id, room: 'General', from: 'Bob', text: `ข้อความ ${id}`, at }));
+
+  stop = useLesson.getState().start(server.url, 'token-alice');
+  const { socket } = useLesson.getState();
+  expect(socket, 'start ควรเก็บ socket ลงใน store ก่อนเรียก connect').not.toBeNull();
+  const connected = waitFor(socket!, 'connect', 3000);
+  useLesson.getState().connect();
+  await connected;
+
+  // ส่งข้อความสดตอนที่ enter กำลังรอประวัติ จึงไม่ต้องรอคำตอบของข้อ 1–3
+  const room = server.app.get(ChatGateway).server.to('General');
+  useLesson.setState({
+    fetchHistory: async () => {
+      for (const message of live) room.emit('chat:message', message);
+      await until(() => useLesson.getState().messages.some((m) => m.id === 4));
+      return history;
+    },
+  });
+
   console.log('ประวัติ id:', history.map((m) => m.id), ' ข้อความสด id:', live.map((m) => m.id));
-  const merged = mergeById(history, live);
+  const result = await useLesson.getState().enter(server.url, 'General');
+  expect(result, 'enter ควรเข้าห้องก่อนโหลดประวัติ แล้วคืนจำนวนแถวจาก REST').toEqual({ ok: true, count: 3 });
+  const merged = useLesson.getState().messages;
   console.log('mergeById ได้ id:', merged.map((m) => m.id));
-  expect(merged.map((m) => m.id)).toEqual([1, 2, 3, 4]);
+  expect(merged.map((m) => m.id), 'ประวัติกับข้อความสดควรรวมกัน โดย id ที่ซ้ำเหลือครั้งเดียว').toEqual([1, 2, 3, 4]);
+  expect(merged.find((m) => m.id === 3)?.from, 'ถ้า id ซ้ำ ควรเก็บข้อความที่มาทาง socket ไว้').toBe('Bob');
+
   const earlier = { ...live[0]!, id: 5, at: '2026-11-29T08:59:00.000Z' };
-  expect(mergeById(history, [...live, earlier]).map((m) => m.id), 'ข้อความเรียงตามเวลา และใช้ id ตัดสินเมื่อเวลาเท่ากัน').toEqual([5, 1, 2, 3, 4]);
+  const received = waitFor(socket!, 'chat:message', 3000);
+  room.emit('chat:message', earlier);
+  await received;
+  expect(useLesson.getState().messages.map((m) => m.id), 'ข้อความเรียงตามเวลา และใช้ id ตัดสินเมื่อเวลาเท่ากัน').toEqual([5, 1, 2, 3, 4]);
 });
 
 exercise(1, 'chat:send เก็บลงฐานข้อมูลก่อน แล้วส่งแถวที่เก็บแล้วเข้าห้อง', async () => {
@@ -76,11 +109,12 @@ exercise(1, 'chat:send เก็บลงฐานข้อมูลก่อน
   const errors = collect(alice, 'exception');
   const text = `${MARK} สวัสดีจากฐานข้อมูล`;
 
-  const reply = await sendMessage(alice, 'General', text);
+  useLesson.setState({ socket: alice, room: 'General' });
+  const reply = await useLesson.getState().send(text);
   console.log("Alice ส่ง 'chat:send' ได้ ack:", reply);
   expect(errors.map((e) => (e as { message?: string }).message), "handler พัง (ได้ 'exception'): ดูว่าเรียก this.prisma.message.create ถูกไหม (ห้องต่อด้วยชื่อ ผู้ใช้ต่อด้วย id)").toEqual([]);
-  expect(reply.ok, 'ack ควรเป็น { ok: true, id } (ถ้าได้ NO_ANSWER: handler ไม่ return ค่า หรือ throw ระหว่างเก็บ)').toBe(true);
-  const id = (reply as { id?: unknown }).id;
+  expect(reply?.ok, 'ack ควรเป็น { ok: true, id } (ถ้าได้ NO_ANSWER: handler ไม่ return ค่า หรือ throw ระหว่างเก็บ)').toBe(true);
+  const id = (reply as { id?: unknown } | null)?.id;
   expect(typeof id, 'ack ควรมี id ของแถวที่เพิ่งเก็บ (id มาจากฐานข้อมูล ไม่ใช่ตั้งเอง)').toBe('number');
 
   await until(() => got.some((m) => m.text === text));
@@ -154,16 +188,16 @@ exercise(3, 'fetchHistory ขอประวัติด้วย path และ
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   try {
     const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
-    const history = await fetchHistory(url, 'General');
+    const history = await useLesson.getState().fetchHistory(url, 'General');
     console.log("fetchHistory(url, 'General') ขอ:", seen[0]);
     console.log('ได้:', short(history));
     expect(seen[0], `ควรขอ GET /lesson16/rooms/General/messages?limit=${HISTORY_LIMIT} (path สะกดถูกไหม? ใส่ limit ใน query string หรือยัง?)`).toBe(`/lesson16/rooms/General/messages?limit=${HISTORY_LIMIT}`);
     expect(history, 'ควรคืนรายการข้อความที่ server ตอบ (response.json())').toEqual(sample);
 
-    await fetchHistory(url, 'Random', 2);
+    await useLesson.getState().fetchHistory(url, 'Random', 2);
     expect(seen[1], 'ขอ limit 2 ของห้อง Random ควรได้ path ของ Random และ ?limit=2 (ใช้ค่าที่ส่งมา ไม่ใช่ค่าตายตัว)').toBe('/lesson16/rooms/Random/messages?limit=2');
 
-    const broken = await fetchHistory(url, 'Broken').then(
+    const broken = await useLesson.getState().fetchHistory(url, 'Broken').then(
       (value) => ({ value }),
       (error: Error) => ({ threw: error.message }),
     );
