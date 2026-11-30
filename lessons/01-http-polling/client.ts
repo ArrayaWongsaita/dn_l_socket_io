@@ -1,50 +1,74 @@
+import { create } from 'zustand';
 import { todo } from '../../kit/todo.ts';
 import type { Notice, Stats } from './server.ts';
 
 // บท 01: HTTP กับ polling (ฝั่ง client)
+// ฝึก: fetch แบบ GET/POST, setInterval, clearInterval
 //
-// ฝึก: fetch แบบ GET และ POST, setInterval, clearInterval
+// HTTP ตอบได้ทีละครั้ง browser จึงต้องถามซ้ำเองทุกพักหนึ่ง (polling) แล้วนับว่าถามเปล่าไปกี่ครั้ง
 //
-// HTTP ทำงานแบบ "ถาม 1 ครั้ง ตอบ 1 ครั้ง" (request/response): browser ถาม server ตอบ แล้วจบ
-// ถ้าอยากรู้ทันทีที่มีอะไรใหม่ browser ก็ต้องถามซ้ำทุกๆ กี่วินาที เรียกว่า polling
-// บทนี้เราจะทำ polling เอง แล้วดูว่ามันเปลือง request แค่ไหน และของใหม่มาช้าแค่ไหน
-// (บท 02 จะใช้ WebSocket ซึ่ง server ส่งหา browser เองได้)
-//
-// ตัวอย่าง: ขอสถิติจาก server ด้วย GET (ฟังก์ชันนี้เขียนเสร็จแล้ว ใช้เป็นแบบให้ข้อ 1)
-//   const response = await fetch(`${baseUrl}/lesson01/stats`);
-//   return response.json();
-export async function fetchStats(baseUrl: string): Promise<Stats> {
-  const response = await fetch(`${baseUrl}/lesson01/stats`);
-  return response.json();
-}
+// ไฟล์นี้คือ zustand store ของหน้าเว็บบท 01 (page.tsx) จบในไฟล์เดียว
+// state: notice, asked, changed, stats, timer (หน้าเว็บอ่านไปแสดง)
+// action: loadStats คือตัวอย่าง, load/post/startPolling คือข้อ 1-3
 
-// ข้อ 1: ขอประกาศล่าสุดจาก server แล้วคืนค่าเป็น { text, version }
-// แนวทาง: ทำแบบเดียวกับ fetchStats ด้านบน แต่ใช้ path ของประกาศ (ดูหัวไฟล์ server.ts)
-export async function fetchNotice(baseUrl: string): Promise<Notice> {
-  // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
-  todo(1);
-  return { text: '', version: 0 };
-}
+type LessonState = {
+  notice: Notice | null; // ประกาศล่าสุดที่ได้มา (null = ยังไม่เคยถาม)
+  asked: number; // ถาม GET /notice สำเร็จไปแล้วกี่ครั้ง
+  changed: number; // ในนั้นเป็นของใหม่ (version เปลี่ยน) กี่ครั้ง
+  stats: Stats | null; // ผลของ GET /lesson01/stats ที่กดดู
+  timer: ReturnType<typeof setInterval> | null; // timer ของ polling เก็บไว้ให้ stopPolling หยุด
+  loadStats: (baseUrl: string) => Promise<void>;
+  load: (baseUrl: string) => Promise<void>;
+  post: (baseUrl: string, text: string) => Promise<Notice>;
+  startPolling: (baseUrl: string, everyMs: number) => void;
+  stopPolling: () => void;
+};
 
-// ข้อ 2: ส่งประกาศใหม่ไปที่ server แล้วคืนค่าที่ server ตอบกลับมา
-// แนวทาง: fetch รับ option ตัวที่สองเป็น { method, headers, body } ส่ง body เป็น JSON และบอก Content-Type ด้วย
-export async function postNotice(baseUrl: string, text: string): Promise<Notice> {
-  // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
-  todo(2);
-  void text;
-  return { text: '', version: 0 };
-}
+export const useLesson = create<LessonState>((set, get) => ({
+  notice: null,
+  asked: 0,
+  changed: 0,
+  stats: null,
+  timer: null,
 
-// ข้อ 3: polling = ถามประกาศซ้ำทุกๆ everyMs มิลลิวินาที
-//   - ทุกครั้งที่ได้คำตอบ ให้เรียก onTick(notice, changed)
-//     changed เป็น true เมื่อ version ต่างจากครั้งก่อน (ครั้งแรกนับว่าเปลี่ยนเสมอ) และเป็น false เมื่อเหมือนเดิม
-//   - คืนฟังก์ชัน stop() ที่เรียกแล้วหยุดถาม
-// แนวทาง: setInterval เรียก fetchNotice ซ้ำ จำ version ล่าสุดไว้ในตัวแปรนอก callback และ clearInterval ใน stop
-export function startPolling(baseUrl: string, everyMs: number, onTick: (notice: Notice, changed: boolean) => void): () => void {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void baseUrl;
-  void everyMs;
-  void onTick;
-  return () => {};
-}
+  // ตัวอย่าง: ขอสถิติจาก server ด้วย GET (เขียนเสร็จแล้ว ใช้เป็นแบบให้ข้อ 1)
+  loadStats: async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/lesson01/stats`);
+    set({ stats: await response.json() });
+  },
+
+  // ข้อ 1: ขอประกาศล่าสุดจาก server แล้วเก็บเป็น notice
+  // แนวทาง: ทำแบบ loadStats ด้านบน แต่ใช้ path ของประกาศ (ดูหัวไฟล์ server.ts)
+  load: async (baseUrl) => {
+    // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
+    todo(1);
+    void baseUrl;
+  },
+
+  // ข้อ 2: ส่งประกาศใหม่ไปที่ server แล้วเก็บ (และคืน) คำตอบที่ได้
+  // แนวทาง: fetch รับ option ที่สองเป็น { method, headers, body } ส่ง JSON แล้วบอก Content-Type
+  post: async (baseUrl, text) => {
+    // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
+    todo(2);
+    void baseUrl;
+    void text;
+    return { text: '', version: 0 };
+  },
+
+  // ข้อ 3: polling = ถามประกาศซ้ำทุกๆ everyMs แล้วนับ asked/changed
+  // แนวทาง: setInterval เก็บ timer ลง state, callback fetch GET notice เอง (ไม่ต้องเรียก load)
+  //   แล้วเทียบ version กับ get().notice ว่าต่างไหม (ครั้งแรกที่ notice ยัง null ก็นับว่าเปลี่ยน)
+  startPolling: (baseUrl, everyMs) => {
+    // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+    todo(3);
+    void baseUrl;
+    void everyMs;
+  },
+
+  // เขียนไว้ให้แล้ว: หยุด timer ที่ startPolling เก็บไว้ใน state
+  stopPolling: () => {
+    const { timer } = get();
+    if (timer) clearInterval(timer);
+    set({ timer: null });
+  },
+}));

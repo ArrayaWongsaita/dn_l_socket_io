@@ -1,35 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useLog } from "@/lib/log";
-import { fetchStats, postNotice, startPolling } from "./client.ts";
-import type { Notice, Stats } from "./server.ts";
+import { useLesson } from "./client.ts";
 
 // บท 01: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// ค่าอยู่ใน store ใน client.ts หน้านี้แค่อ่านมาแสดงและเรียก action
 // เปิดสองแท็บ: เขียนประกาศในแท็บหนึ่ง แล้วดูว่าอีกแท็บเห็นช้าแค่ไหน และถามไปกี่ครั้งกว่าจะได้ของใหม่
 export default function PollingLesson() {
+  const { notice, asked, changed, stats, loadStats, post, startPolling, stopPolling } =
+    useLesson();
   const [everyMs, setEveryMs] = useState(3000);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [text, setText] = useState("");
-  const [mine, setMine] = useState({ asked: 0, changed: 0 });
-  const [stats, setStats] = useState<Stats | null>(null);
   const { entries, add, clear } = useLog();
+  const lastVersion = useRef<number | null>(null);
 
+  // เริ่ม polling ตามช่วงที่เลือก เปลี่ยนช่วง = หยุดตัวเก่าแล้วเริ่มใหม่ (timer อยู่ใน store)
   useEffect(() => {
     add("system", `เริ่ม polling ทุก ${everyMs / 1000} วินาที`);
-    const stop = startPolling(API_URL, everyMs, (n, changed) => {
-      add("sent", "GET /lesson01/notice");
-      add("received", changed ? `version ${n.version}: "${n.text}" (ของใหม่!)` : `version ${n.version} (เหมือนเดิม)`);
-      setNotice(n);
-      setMine((m) => ({ asked: m.asked + 1, changed: m.changed + (changed ? 1 : 0) }));
-    });
-    return () => stop();
-  }, [everyMs, add]);
+    startPolling(API_URL, everyMs);
+    return stopPolling;
+  }, [everyMs, add, startPolling, stopPolling]);
+
+  // log ทุกครั้งที่ store ได้คำตอบใหม่ (log อยู่ในหน้านี้ ไม่ได้อยู่ใน store)
+  useEffect(() => {
+    if (asked === 0 || !notice) return;
+    const fresh = notice.version !== lastVersion.current;
+    lastVersion.current = notice.version;
+    add("sent", "GET /lesson01/notice");
+    add("received", fresh ? `version ${notice.version}: "${notice.text}" (ของใหม่!)` : `version ${notice.version} (เหมือนเดิม)`);
+  }, [asked, notice, add]);
 
   const send = async () => {
-    const reply = await postNotice(API_URL, text);
+    const reply = await post(API_URL, text);
     add("sent", `POST /lesson01/notice "${text}"`);
     add("received", `บันทึกแล้วเป็น version ${reply.version}`);
     setText("");
@@ -59,11 +64,11 @@ export default function PollingLesson() {
           </select>
         </label>
         <p className="text-sm">
-          แท็บนี้ถามไปแล้ว <strong>{mine.asked}</strong> ครั้ง ได้ของใหม่ <strong>{mine.changed}</strong> ครั้ง
-          {mine.asked > 0 && <> (เสียเปล่า {Math.round(((mine.asked - mine.changed) / mine.asked) * 100)}%)</>}
+          แท็บนี้ถามไปแล้ว <strong>{asked}</strong> ครั้ง ได้ของใหม่ <strong>{changed}</strong> ครั้ง
+          {asked > 0 && <> (เสียเปล่า {Math.round(((asked - changed) / asked) * 100)}%)</>}
         </p>
         <p className="text-sm">
-          <button onClick={async () => setStats(await fetchStats(API_URL))} className="underline">
+          <button onClick={() => loadStats(API_URL)} className="underline">
             ดูสถิติรวมทุกแท็บ
           </button>
           {stats && <> : server ตอบ GET ไป {stats.requests} ครั้ง ประกาศเปลี่ยน {stats.changes} ครั้ง</>}
