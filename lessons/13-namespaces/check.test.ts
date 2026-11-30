@@ -5,18 +5,22 @@ import { Server } from 'socket.io';
 import { io as connectRaw, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { listenHeadlines, openChannels, openNews, postHeadline } from './client.ts';
+import { useLesson } from './client.ts';
 import Lesson13Module, { type Headline, NewsGateway, SportsGateway } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
 
 beforeAll(async () => {
   server = await startLesson(Lesson13Module);
 });
 afterEach(() => {
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.getState().news?.close();
+  useLesson.getState().sports?.close();
+  useLesson.setState(initialState, true); // คืน store เป็นค่าเริ่มต้น แต่ละ test จะได้ไม่ปนกัน
 });
 afterAll(() => server.close());
 
@@ -58,18 +62,22 @@ async function until(condition: () => boolean, timeoutMs = 1000): Promise<boolea
 
 const texts = (list: Headline[]) => list.map((h) => `${h.channel}: ${h.text}`);
 
-it('ตัวอย่าง: openNews ต่อ /lesson13-news แล้วข่าวถึงทุกคนในช่องข่าว', async () => {
+it('ตัวอย่าง: send ส่ง headline ไปถึงทุกคนในช่องข่าว', async () => {
   const reader = await tab('/lesson13-news');
-  const got: Headline[] = [];
-  listenHeadlines(reader, (h) => got.push(h));
-  const writer = openNews(server.url);
-  opened.push(writer);
-  console.log('openNews ต่อ /lesson13-news ได้:', await connectNow(writer));
-  postHeadline(writer, 'ฝนตกทั่วกรุง');
+  const got = collect<Headline>(reader, 'headline:new');
+  const writer = await tab('/lesson13-news');
+  useLesson.setState({ news: writer, drafts: { news: 'ฝนตกทั่วกรุง', sports: '' } });
+
+  const sent = useLesson.getState().send('news');
   await until(() => got.length > 0);
+  console.log('send(news) คืนค่า:', sent);
   console.log('อีกแท็บในช่องข่าวได้:', texts(got));
+  console.log('drafts.news หลังส่ง:', JSON.stringify(useLesson.getState().drafts.news));
   console.log('NewsGateway ได้ namespace (afterInit):', server.app.get(NewsGateway).name);
-  expect(texts(got), 'ควรได้ข่าวครั้งเดียว (ถ้าได้ซ้ำสองครั้ง: มี gateway สองตัวใน namespace เดียวกัน ก๊อปชื่อช่องข่าวไปใส่ SportsGateway หรือเปล่า?)').toEqual(['news: ฝนตกทั่วกรุง']);
+
+  expect(sent, 'send ควรคืน true เมื่อช่องนั้นต่ออยู่ (ถ้า false ดูว่า socket ต่อแล้วหรือยัง)').toBe(true);
+  expect(texts(got), "อีกแท็บในช่องข่าวควรได้ headline ครั้งเดียว (ถ้าไม่ได้ ดูชื่อ event 'headline:new' และ server ส่งถึงทุกคนหรือยัง)").toEqual(['news: ฝนตกทั่วกรุง']);
+  expect(useLesson.getState().drafts.news, 'ส่งแล้วควรล้างข้อความในช่อง').toBe('');
 });
 
 it('ตัวอย่าง: namespace ที่ไม่มี gateway ต่อไม่ติด', async () => {
@@ -97,7 +105,7 @@ exercise(2, "ช่องกีฬารับ 'headline' ของตัวเ�
   const inbox = { news: collect<Headline>(news, 'headline:new'), fanA: collect<Headline>(fanA, 'headline:new'), fanB: collect<Headline>(fanB, 'headline:new') };
   const errors = collect(fanA, 'exception'); // Nest ส่ง 'exception' กลับมา ถ้า handler พัง
 
-  postHeadline(fanA, 'ประตู!');
+  fanA.emit('headline', { text: 'ประตู!' });
   const arrived = await until(() => inbox.fanA.length > 0 && inbox.fanB.length > 0);
   await sleep(100);
   console.log("fanA ส่ง 'headline' ในช่องกีฬา:", JSON.stringify({ news: texts(inbox.news), fanA: texts(inbox.fanA), fanB: texts(inbox.fanB) }));
@@ -106,7 +114,7 @@ exercise(2, "ช่องกีฬารับ 'headline' ของตัวเ�
   expect(inbox.fanB, "ข่าวกีฬาควรเป็น { channel: 'sports', from, text } ครั้งเดียว (channel เป็น 'news' หรือเปล่า?)").toEqual([{ channel: 'sports', from: fanA.id, text: 'ประตู!' }]);
   expect(inbox.news, "แท็บที่ต่อ /lesson13-news ไม่ควรได้ข่าวกีฬา (ชื่อ event เดียวกัน แต่คนละ namespace)").toEqual([]);
 
-  postHeadline(news, 'ข่าวเช้า');
+  news.emit('headline', { text: 'ข่าวเช้า' });
   await until(() => inbox.news.length > 0);
   await sleep(100);
   console.log("news ส่ง 'headline' ชื่อเดียวกันในช่องข่าว:", JSON.stringify({ news: texts(inbox.news), fanA: texts(inbox.fanA), fanB: texts(inbox.fanB) }));
@@ -114,7 +122,7 @@ exercise(2, "ช่องกีฬารับ 'headline' ของตัวเ�
   expect(texts(inbox.fanA), "ช่องกีฬาไม่ควรได้ข่าวของช่องข่าว").toEqual(['sports: ประตู!']);
 });
 
-exercise(3, 'openChannels ได้ socket สองช่องบนสายเส้นเดียว', async () => {
+exercise(3, 'start สร้าง socket สองช่องบน Manager ตัวเดียวกัน', async () => {
   // server จิ๋วของ check เอง: มีทั้งสอง namespace (จึงไม่ต้องรอข้อ 1)
   const http = createServer();
   const io = new Server(http);
@@ -123,25 +131,46 @@ exercise(3, 'openChannels ได้ socket สองช่องบนสาย�
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
   try {
-    const first = openChannels(url);
-    opened.push(first.news, first.sports);
-    expect(first.news.connected || first.sports.connected, 'openChannels ยังไม่ควรต่อเอง (ปิด autoConnect หรือยัง?) หน้าเว็บเป็นคนเรียก connect()').toBe(false);
-    const results = [await connectNow(first.news), await connectNow(first.sports)];
-    expect(results, "ทั้งสองช่องควรต่อติด (ถ้าได้ Invalid namespace: ชื่อช่องสะกดตรงไหม url ของ Manager ไม่ต้องมีชื่อช่อง)").toEqual(['ต่อติด', 'ต่อติด']);
-    const inNews = io.of('/lesson13-news').sockets.has(first.news.id ?? '');
-    const inSports = io.of('/lesson13-sports').sockets.has(first.sports.id ?? '');
-    expect([inNews, inSports], "news ควรอยู่ใน /lesson13-news และ sports ใน /lesson13-sports (สลับกันหรือเปล่า?)").toEqual([true, true]);
-    console.log('news.io === sports.io ได้:', first.news.io === first.sports.io);
-    console.log('สายที่ server เห็น (engine.clientsCount) ได้:', io.engine.clientsCount, ' socket ในสองช่อง ได้:', io.of('/lesson13-news').sockets.size + io.of('/lesson13-sports').sockets.size);
-    expect(first.news.io === first.sports.io, 'socket สองช่องควรได้ Manager ตัวเดียวกัน (สร้าง Manager ตัวเดียว แล้วขอ socket ทั้งสองช่องจากมัน: ไม่ใช้ forceNew)').toBe(true);
-    expect(io.engine.clientsCount, 'server ควรเห็นสายเส้นเดียว').toBe(1);
+    const stopFirst = useLesson.getState().start(url);
+    expect(typeof stopFirst, 'start ควรคืนฟังก์ชัน cleanup ให้ React เก็บกวาด (ไม่ใช่ Promise/undefined)').toBe('function');
+    const first = useLesson.getState();
+    const firstNews = first.news;
+    const firstSports = first.sports;
+    expect(firstNews, 'start ควรเก็บ socket ช่องข่าวไว้ใน state ชื่อ news (set({ news, sports }) แล้วหรือยัง?)').not.toBeNull();
+    expect(firstSports, 'start ควรเก็บ socket ช่องกีฬาไว้ใน state ชื่อ sports (set({ news, sports }) แล้วหรือยัง?)').not.toBeNull();
+    if (!firstNews || !firstSports) return; // expect ด้านบน fail แล้ว; กัน error ซ้อน
+    opened.push(firstNews, firstSports);
 
-    const again = openChannels(url);
-    opened.push(again.news, again.sports);
-    console.log('เรียกซ้ำ: คู่ใหม่ใช้สายเดียวกันเอง ได้:', again.news.io === again.sports.io, ' ใช้สายของคู่แรก ได้:', again.news.io === first.news.io);
-    expect(again.news.io === again.sports.io, 'เรียกซ้ำแล้วคู่ใหม่ต้องยังแชร์สายกันเอง (io() สองครั้งยืม Manager ที่จำไว้ได้แค่ครั้งแรก: สร้าง Manager เองตัวเดียวต่อการเรียก)').toBe(true);
-    expect(again.news.io === first.news.io, 'การเรียกแต่ละครั้งควรได้ Manager ตัวใหม่ของมันเอง').toBe(false);
+    await sleep(300); // ถ้า Manager ต่อเอง จะเห็น server มีสายแล้ว
+    expect(io.engine.clientsCount, 'start ยังไม่ควรต่อเอง (ปิด autoConnect ที่ Manager หรือยัง?) หน้าเว็บเป็นคนเรียก connect()').toBe(0);
+
+    const results = [await connectNow(firstNews), await connectNow(firstSports)];
+    expect(results, "ทั้งสองช่องควรต่อติด (ถ้าได้ Invalid namespace: ชื่อช่องสะกดตรงไหม url ของ Manager ไม่ต้องมีชื่อช่อง)").toEqual(['ต่อติด', 'ต่อติด']);
+    const inNews = io.of('/lesson13-news').sockets.has(firstNews.id ?? '');
+    const inSports = io.of('/lesson13-sports').sockets.has(firstSports.id ?? '');
+    expect([inNews, inSports], 'news ควรอยู่ใน /lesson13-news และ sports ใน /lesson13-sports (สลับกันหรือเปล่า?)').toEqual([true, true]);
+    console.log('news.io === sports.io ได้:', firstNews.io === firstSports.io);
+    console.log('สายที่ server เห็น (engine.clientsCount) ได้:', io.engine.clientsCount, ' socket ในสองช่อง ได้:', io.of('/lesson13-news').sockets.size + io.of('/lesson13-sports').sockets.size);
+    expect(firstNews.io === firstSports.io, 'socket สองช่องควรได้ Manager ตัวเดียวกัน (สร้าง Manager ตัวเดียว แล้วขอ socket สองช่องจากมัน: ไม่ใช้ forceNew)').toBe(true);
+    expect(io.engine.clientsCount, 'server ควรเห็นสายเส้นเดียว (ถ้าเห็น 2 แปลว่าเปิดสอง Manager/สองสาย)').toBe(1);
+
+    const stopAgain = useLesson.getState().start(url);
+    expect(typeof stopAgain, 'เรียก start ซ้ำก็ควรคืนฟังก์ชัน cleanup ทุกครั้ง').toBe('function');
+    const again = useLesson.getState();
+    const againNews = again.news;
+    const againSports = again.sports;
+    expect(againNews, 'เรียก start ครั้งที่สองควรได้ socket ช่องข่าวใหม่ใน state ชื่อ news').not.toBeNull();
+    expect(againSports, 'เรียก start ครั้งที่สองควรได้ socket ช่องกีฬาใหม่ใน state ชื่อ sports').not.toBeNull();
+    if (!againNews || !againSports) return;
+    opened.push(againNews, againSports);
+    console.log('เรียกซ้ำ: คู่ใหม่ใช้สายเดียวกันเอง ได้:', againNews.io === againSports.io, ' ใช้สายของคู่แรก ได้:', againNews.io === firstNews.io);
+    expect(againNews.io === againSports.io, 'เรียกซ้ำแล้วคู่ใหม่ต้องยังแชร์สายกันเอง (io() สองครั้งยืม Manager ที่จำไว้ได้แค่ครั้งแรก: สร้าง Manager เองตัวเดียวต่อการเรียก)').toBe(true);
+    expect(againNews.io === firstNews.io, 'การเรียกแต่ละครั้งควรได้ Manager ตัวใหม่ของมันเอง').toBe(false);
+    stopAgain();
+    stopFirst();
   } finally {
+    useLesson.getState().news?.close();
+    useLesson.getState().sports?.close();
     io.close();
   }
 });
