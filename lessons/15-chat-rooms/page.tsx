@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { io, type Socket } from "socket.io-client";
+import { useEffect } from "react";
 import { RequireUser } from "@/components/require-user";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import type { CurrentUser } from "@/lib/current-user";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { tokenFor } from "../14-handshake-auth/client.ts";
-import { joinRoom, leaveRoom, listRooms, sendMessage } from "./client.ts";
-import type { ChatMessage, RoomName } from "./server.ts";
+import { useLesson } from "./client.ts";
+import type { RoomName } from "./server.ts";
 
 // บท 15: หน้าห้องแชท (ไม่ต้องแก้ไฟล์นี้)
 // เลือกผู้ใช้ที่บท 14 ก่อน แล้วเปิดสามแท็บ: Alice กับ Bob เข้า General, Carol เข้า Random
@@ -20,61 +19,39 @@ export default function ChatRoomsLesson() {
 }
 
 function ChatRooms({ user }: { user: CurrentUser }) {
-  const [socket, setSocket] = useState<Socket | null>(null);
-  const [rooms, setRooms] = useState<RoomName[]>([]);
-  const [room, setRoom] = useState<RoomName | null>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [text, setText] = useState("");
+  const { socket, rooms, room, messages, text, start, connect, listRooms, enterRoom, setText, sendMessage } =
+    useLesson();
   const { entries, add, clear } = useSocketLog(socket);
+  const name = user.name;
 
-  // ต่อ /lesson15 ด้วย token ของผู้ใช้ที่เลือกไว้ (handshake แบบบท 14)
-  useEffect(() => {
-    const s = io(API_URL + "/lesson15", { auth: { token: tokenFor(user.name) }, autoConnect: false });
-    setSocket(s);
-    setRoom(null);
-    setMessages([]);
-    return () => {
-      s.close();
-      setSocket(null);
-    };
-  }, [user.name]);
+  useEffect(() => start(API_URL, tokenFor(name)), [start, name]);
 
+  // เปิดสายหลัง useSocketLog เริ่มฟังแล้ว และให้หน้าเป็นคนเขียนข้อความลง log
   useEffect(() => {
     if (!socket) return;
     const onConnect = () => {
-      setRoom(null); // ต่อใหม่ = socket ใหม่ ยังไม่อยู่ห้องไหน
-      listRooms(socket).then(setRooms, () => add("system", "ขอรายชื่อห้องไม่ได้"));
+      void listRooms().catch(() => add("system", "ขอรายชื่อห้องไม่ได้"));
     };
-    const onMessage = (message: ChatMessage) => setMessages((old) => [...old, message].slice(-50));
-    const onException = (error: { message?: string }) => add("system", `server ไม่รับ: ${error.message ?? JSON.stringify(error)}`);
+    const onException = (error: { message?: string }) =>
+      add("system", `server ไม่รับ: ${error.message ?? JSON.stringify(error)}`);
     socket.on("connect", onConnect);
-    socket.on("chat:message", onMessage);
     socket.on("exception", onException);
-    socket.connect(); // ต่อหลังตั้งหูฟังครบแล้ว จึงไม่พลาด connect แรก
+    connect();
     return () => {
       socket.off("connect", onConnect);
-      socket.off("chat:message", onMessage);
       socket.off("exception", onException);
     };
-  }, [socket, add]);
+  }, [socket, add, connect, listRooms]);
 
-  // เปลี่ยนห้อง = ออกห้องเดิม แล้วเข้าห้องใหม่ (ทีละห้อง)
   const enter = async (next: RoomName) => {
-    if (!socket?.connected) return add("system", "ยังไม่ได้ต่อ server (รัน pnpm dev หรือยัง?)");
-    try {
-      if (room) await leaveRoom(socket, room);
-      const reply = await joinRoom(socket, next);
-      setRoom(reply.room);
-    } catch {
-      add("system", `เข้าห้อง ${next} ไม่สำเร็จ (server ไม่ตอบ: ข้อ 1 ทำหรือยัง?)`);
-    }
+    const reply = await enterRoom(next);
+    if (!reply.ok) add("system", reply.error);
   };
 
   const send = async () => {
-    if (!socket?.connected || !room) return add("system", "เข้าห้องก่อน แล้วค่อยส่ง");
-    const reply = await sendMessage(socket, room, text);
-    if (reply.ok) setText("");
-    else add("system", `ส่งไม่ได้: ${reply.error}`);
+    const reply = await sendMessage();
+    if (!reply) add("system", "เข้าห้องก่อน แล้วค่อยส่ง");
+    else if (!reply.ok) add("system", `ส่งไม่ได้: ${reply.error}`);
   };
 
   const shown = messages.filter((m) => m.room === room);
