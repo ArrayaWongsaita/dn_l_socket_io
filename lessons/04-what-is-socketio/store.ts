@@ -24,7 +24,8 @@ export const useLesson = create<LessonState>((set, get) => ({
     const socket = connectLesson(url);
     set({ socket });
     waitForConnect(socket).then((id) => set({ id }));
-    const addTransport = (name: string) => set((state) => ({ transports: [...state.transports, name] }));
+    const addTransport = (name: string) =>
+      set((state) => ({ transports: [...state.transports, name] }));
     socket.io.on('open', () => {
       addTransport(socket.io.engine.transport.name);
       socket.io.engine.once('upgrade', (transport) => addTransport(transport.name));
