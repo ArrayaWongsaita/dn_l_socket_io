@@ -6,13 +6,15 @@ import { MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websock
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { ADD_TIMEOUT_MS, addNote, likeNote, type WsError } from './client.ts';
+import { collect, connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
+import { ADD_TIMEOUT_MS, useLesson, type WsError } from './client.ts';
 import Lesson10Module, { LikeNoteDto, NoteStore } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
+const initialState = useLesson.getState();
 let server: Awaited<ReturnType<typeof startLesson>>;
 let store: NoteStore;
+let stop: (() => void) | undefined;
 const opened: Socket[] = [];
 
 beforeAll(async () => {
@@ -20,7 +22,11 @@ beforeAll(async () => {
   store = server.app.get(NoteStore);
 });
 afterEach(() => {
+  stop?.();
+  stop = undefined;
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.getState().socket?.close();
+  useLesson.setState(initialState, true); // คืน store เป็นค่าเริ่มต้น แต่ละ test จะได้ไม่ปนกัน
 });
 afterAll(() => server.close());
 
@@ -32,7 +38,7 @@ async function lessonSocket(url = server.url, namespace = '/lesson10'): Promise<
 
 // ส่ง event แบบรอ ack ไม่เกิน ms; ไม่มี ack มาเลยคืน NO_ACK (server ที่โยน error จะไม่ตอบ ack)
 const NO_ACK = 'ไม่มี ack';
-async function ackOf(socket: Socket, event: string, data: unknown, ms = 400): Promise<unknown> {
+async function ackOf(socket: Socket, event: string, data: unknown, ms = 1000): Promise<unknown> {
   try {
     return await socket.timeout(ms).emitWithAck(event, data);
   } catch {
@@ -51,15 +57,29 @@ async function until(condition: () => boolean, timeoutMs = 1000): Promise<boolea
 
 it('ตัวอย่าง: likeNote ได้ ack เมื่อ id ถูกกฎ และได้แค่ exception เมื่อ id ผิดกฎ', async () => {
   store.reset();
-  const socket = await lessonSocket();
-  const errors = collect<WsError>(socket, 'exception');
-  console.log('likeNote(1) ได้ ack:', await likeNote(socket, 1));
-  expect(await likeNote(socket, 999), 'id ถูกกฎแต่ไม่พบควรได้ ack ที่มี note เป็น null').toBeNull();
-  const wrong = await likeNote(socket, 'abc').catch((error: Error) => `error: ${error.message}`);
+  const { start, connect, loadNotes, likeNote } = useLesson.getState();
+  stop = start(server.url);
+  const socket = useLesson.getState().socket;
+  expect(socket, 'start ควรเก็บ socket ไว้ใน store ก่อนเรียก connect').not.toBeNull();
+  const connected = waitFor(socket!, 'connect', 2000);
+  connect();
+  await connected;
+  await loadNotes();
+  expect(useLesson.getState().notes[0]?.id, 'โหลดแล้วควรเห็นโน้ตแรก (ดู event note:list)').toBe(1);
+  const liked = await likeNote(1);
+  console.log('likeNote(1) ได้ ack:', liked);
+  expect(liked, 'ถูกใจ id 1 แล้วควรอ่าน note จาก ack และเห็น likes เพิ่มขึ้น').toMatchObject({ id: 1, likes: 1 });
+  expect(await likeNote(999), 'id ถูกกฎแต่ไม่พบควรได้ ack ที่มี note เป็น null').toBeNull();
+  const wrong = await likeNote('abc').catch((error: Error) => `error: ${error.message}`);
+  const { lastError } = useLesson.getState();
   console.log("likeNote('abc') ได้:", wrong);
-  console.log('event exception ได้:', JSON.stringify(errors[0]));
-  expect(errors[0]?.message).toContain('id must be an integer number');
-  expect(store.notes[0].likes).toBe(1);
+  console.log('event exception ได้:', JSON.stringify(lastError));
+  expect(wrong, "id ผิดกฎจะไม่มี ack ให้ดูว่าตั้งเวลารอด้วย timeout แล้วหรือยัง").toMatch(/timed out/);
+  expect(lastError, "ถ้า lastError ว่าง ให้ดูว่า start ฟัง event 'exception' ก่อน connect หรือยัง").toMatchObject({
+    message: expect.stringContaining('id must be an integer number'),
+    cause: { pattern: 'note:like', data: { id: 'abc' } },
+  });
+  expect(store.notes[0].likes, 'server ควรเพิ่ม likes เฉพาะ id ที่มีโน้ตจริง').toBe(1);
 });
 
 // gateway ที่ใช้ ValidationPipe แบบไม่มี exceptionFactory (ไว้ดูว่า client ได้อะไร ไม่ใช่โจทย์)
@@ -82,7 +102,7 @@ it('ให้ดู: ValidationPipe ที่ไม่มี exceptionFactory �
     await ackOf(socket, 'note:like', { id: 'abc' });
     await until(() => errors.length > 0);
     console.log('ไม่มี exceptionFactory ได้:', JSON.stringify(errors[0]));
-    expect(errors[0]?.message).toBe('Internal server error');
+    expect(errors[0]?.message, 'pipe แบบปกติควรส่งข้อความกลาง (ดูว่าเผลอใส่ exceptionFactory หรือยัง)').toBe('Internal server error');
   } finally {
     await plain.close();
   }
@@ -137,40 +157,68 @@ exercise(2, "ส่งโน้ตซ้ำแล้วได้ exception 'ม�
 
 exercise(3, 'addNote คืนผลจาก ack หรือจาก exception ของ note:add', async () => {
   // server จิ๋วของ check เอง (จึงไม่ต้องรอข้อ 1–2): 'ซ้ำ' ได้ exception, อย่างอื่นได้ ack
-  // ก่อนตอบทุกครั้ง ส่ง exception ของ event อื่น ('note:like') มาก่อนหนึ่งอัน: addNote ต้องไม่หยิบอันนั้น
+  // ก่อนตอบทุกครั้งส่ง exception ของ note:like และของ note:add ที่ข้อมูลไม่ตรงมาก่อน
+  // addNote ต้องหยิบเฉพาะ exception ของ note:add ที่ cause.data ตรงกับข้อความที่ส่งไป
   const http = createServer();
   const io = new Server(http);
   const received: unknown[] = [];
+  let notes = [{ id: 1, text: 'โน้ตแรก', likes: 0 }];
   io.of('/lesson10').on('connection', (s) => {
+    s.on('note:list', (ack: (list: typeof notes) => void) => ack(notes));
     s.on('note:add', (data: { text?: unknown }, ack?: (note: unknown) => void) => {
       received.push(data);
       if (data?.text === 'เงียบ') return;
       s.emit('exception', { status: 'error', message: 'id must be an integer number', cause: { pattern: 'note:like', data: { id: 'abc' } } });
-      setTimeout(() => {
-        if (data?.text === 'ซ้ำ') s.emit('exception', { status: 'error', message: 'มีโน้ตนี้แล้ว', cause: { pattern: 'note:add', data } });
-        else if (typeof ack === 'function') ack({ id: 7, text: data?.text, likes: 0 });
-      }, 50);
+      s.emit('exception', { status: 'error', message: 'text must be a string', cause: { pattern: 'note:add', data: { text: 42 } } });
+      if (data?.text === 'ซ้ำ') {
+        s.emit('exception', { status: 'error', message: 'มีโน้ตนี้แล้ว', cause: { pattern: 'note:add', data } });
+      } else if (typeof ack === 'function') {
+        const note = { id: 7, text: String(data?.text), likes: 0 };
+        notes = [...notes, note];
+        ack(note);
+      }
     });
   });
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   const TIMEOUT = 'หมดเวลา';
-  const within = <T>(promise: Promise<T>) => Promise.race([promise, sleep(1500).then(() => TIMEOUT)]);
+  const within = async <T>(promise: Promise<T>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const deadline = new Promise<string>((resolve) => {
+        timer = setTimeout(() => resolve(TIMEOUT), ADD_TIMEOUT_MS + 1000);
+      });
+      return await Promise.race([promise, deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   try {
     const socket = await lessonSocket(`http://127.0.0.1:${(http.address() as AddressInfo).port}`);
-    const ok = await within(addNote(socket, 'ซื้อนม'));
+    useLesson.setState({ socket });
+    const keepListening = (_error: WsError) => {};
+    socket.on('exception', keepListening);
+    const { addNote, loadNotes, setText } = useLesson.getState();
+    setText('ซื้อนม');
+    const ok = await within(addNote('ซื้อนม'));
     expect(received, "addNote ควรส่ง 'note:add' พร้อม { text } 1 ครั้ง (ถ้าว่าง ดูชื่อ event ทุกตัวอักษร)").toEqual([{ text: 'ซื้อนม' }]);
-    expect(ok, "ได้ ack แล้วควร resolve เป็น { ok: true, note } (ถ้าหมดเวลา ดูว่าส่ง callback เป็นตัวสุดท้ายของ emit แล้ว; ถ้าได้ ok: false แปลว่าหยิบ exception ของ event อื่น: ดู cause.pattern)").toEqual({ ok: true, note: { id: 7, text: 'ซื้อนม', likes: 0 } });
-    expect(socket.listeners('exception').length, "ได้ ack แล้วควรเอาตัวฟัง 'exception' ออกด้วย socket.off (ไม่อย่างนั้นตัวฟังค้างเพิ่มขึ้นทุกครั้งที่เรียก)").toBe(0);
+    expect(ok, "ส่ง 'note:add' แล้วควรได้ { ok: true, note } จาก emitWithAck (ถ้าหยิบ exception ผิดตัว ให้ดู cause.pattern และ cause.data)").toEqual({ ok: true, note: { id: 7, text: 'ซื้อนม', likes: 0 } });
+    expect(socket.listeners('exception'), "ได้ ack แล้วให้ socket.off ถอดเฉพาะตัวฟังของ addNote และเก็บตัวฟังเดิมไว้").toEqual([keepListening]);
+    expect(useLesson.getState().text, 'เพิ่มสำเร็จแล้วควรล้างช่องเขียนโน้ต').toBe('');
+    await loadNotes();
+    expect(useLesson.getState().notes, 'เรียก note:list หลังเพิ่มแล้วควรเห็นโน้ตที่ได้จาก ack').toContainEqual({ id: 7, text: 'ซื้อนม', likes: 0 });
 
-    const dup = await within(addNote(socket, 'ซ้ำ'));
+    const dup = await within(addNote('ซ้ำ'));
     console.log("addNote ได้:", JSON.stringify(ok), '|', JSON.stringify(dup));
     expect(dup, "ได้ exception ของ 'note:add' ควร resolve เป็น { ok: false, message } (ถ้าได้ 'id must be...' แปลว่าหยิบ exception ของ event อื่น: ดู cause.pattern)").toEqual({ ok: false, message: 'มีโน้ตนี้แล้ว' });
-    expect(socket.listeners('exception').length, "ได้ exception แล้วก็ควรเอาตัวฟัง 'exception' ออกเหมือนกัน").toBe(0);
+    expect(socket.listeners('exception'), "ได้ exception แล้วให้ถอดเฉพาะตัวฟังของ addNote (ดู handler ที่ส่งให้ off)").toEqual([keepListening]);
 
-    const silent = await Promise.race([addNote(socket, 'เงียบ'), sleep(ADD_TIMEOUT_MS + 500).then(() => TIMEOUT)]);
-    expect(silent, 'ถ้าไม่ได้ทั้ง ack และ exception ให้คืน ok: false เมื่อหมดเวลารอ').toMatchObject({ ok: false });
-    expect(socket.listeners('exception').length, 'หมดเวลาก็ต้องถอดตัวฟัง exception').toBe(0);
+    const silent = await within(addNote('เงียบ'));
+    expect(silent, 'ถ้าไม่ได้ทั้ง ack และ exception ให้คืน error เมื่อหมดเวลารอ (ดู timeout ก่อน emitWithAck)').toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/timed out/),
+    });
+    expect(socket.listeners('exception'), 'หมดเวลาก็ต้องถอดเฉพาะตัวฟังของ addNote (ดู finally)').toEqual([keepListening]);
   } finally {
-    io.close();
+    await io.close();
   }
 });
