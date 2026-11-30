@@ -6,7 +6,7 @@ import { useSocketLog } from "@/lib/use-socket-log";
 import { useLesson } from "./client.ts";
 
 // บท 04: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
-// ค่าและคำสั่งของ socket อยู่ใน store ท้ายไฟล์ client.ts หน้านี้แค่อ่านค่ามาแสดงและเรียก action
+// ค่าและคำสั่งของ socket อยู่ใน store ในไฟล์ client.ts หน้านี้แค่อ่านค่ามาแสดงและเรียก action
 // กด "ต่อ server" แล้วดู transport กับ log: เริ่มที่ polling แล้วเปลี่ยนเป็น websocket
 // เปิดสองแท็บ: แต่ละแท็บได้ socket id ของตัวเอง
 export default function WhatIsSocketIoLesson() {
