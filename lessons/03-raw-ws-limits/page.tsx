@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EventLog } from "@/components/event-log";
 import { useLog } from "@/lib/log";
-import { connectChat, type ChatConnection, type Status } from "./client.ts";
+import { useLesson, type Status } from "./client.ts";
 import type { ChatIn, ChatOut } from "./server.ts";
 
 // บท 03: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// สายและข้อความอยู่ใน store (client.ts) หน้านี้แค่อ่านค่ามาแสดง เรียก action และจด log
 // เปิดสองสามแท็บ: ตั้งชื่อ แล้วพิมพ์คุยกัน log ด้านล่างแสดง JSON ที่วิ่งในสายจริงๆ
 // จากนั้นหยุด pnpm dev แล้วเปิดใหม่: แท็บจะหลุดค้างอยู่อย่างนั้นจนกว่าจะกด "ต่อใหม่" เอง
 const WS_URL = process.env.NEXT_PUBLIC_LESSON03_WS_URL ?? "ws://localhost:3003";
@@ -18,37 +19,36 @@ const statusText: Record<Status, string> = {
 };
 
 export default function RawChatLesson() {
-  const [status, setStatus] = useState<Status>("connecting");
-  const [messages, setMessages] = useState<ChatOut[]>([]);
+  const { status, messages, connect, send, close } = useLesson();
+  const { entries, add, clear } = useLog();
   const [name, setName] = useState("");
   const [text, setText] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  const connection = useRef<ChatConnection | null>(null);
-  const { entries, add, clear } = useLog();
+  const seen = useRef<ChatOut[]>([]); // ข้อความที่จด log ไปแล้ว
 
   useEffect(() => {
-    const conn = connectChat(
-      WS_URL,
-      (message) => {
-        add("received", JSON.stringify(message));
-        setMessages((old) => [...old, message].slice(-50));
-      },
-      (next) => {
-        setStatus(next);
-        add("system", next === "open" ? `ต่อ ${WS_URL} แล้ว` : next === "closed" ? "สายหลุด (ไม่มีใครต่อใหม่ให้)" : "กำลังต่อ...");
-      },
-    );
-    connection.current = conn;
-    return () => conn.close();
-  }, [attempt, add]);
+    connect(WS_URL);
+    return () => close();
+  }, [connect, close]);
 
-  const send = useCallback(
-    (message: ChatIn) => {
-      connection.current?.send(message);
-      add("sent", JSON.stringify(message));
-    },
-    [add],
-  );
+  // store เก็บข้อความที่ parse แล้ว ส่วน log จด JSON ดิบของข้อความใหม่แต่ละอัน
+  useEffect(() => {
+    for (const message of messages.filter((m) => !seen.current.includes(m))) {
+      add("received", JSON.stringify(message));
+    }
+    seen.current = messages;
+  }, [messages, add]);
+
+  useEffect(() => {
+    const line =
+      status === "open" ? `ต่อ ${WS_URL} แล้ว` : status === "closed" ? "สายหลุด (ไม่มีใครต่อใหม่ให้)" : "กำลังต่อ...";
+    add("system", line);
+  }, [status, add]);
+
+  // ส่งแล้วจดสิ่งที่วิ่งออกไป (store เป็นคน JSON.stringify ตอนส่งจริง)
+  const sendAndLog = (message: ChatIn) => {
+    send(message);
+    add("sent", JSON.stringify(message));
+  };
 
   return (
     <div className="space-y-6">
@@ -57,14 +57,22 @@ export default function RawChatLesson() {
         <p className="flex items-center gap-3">
           สถานะ: <strong className={status === "open" ? "text-green-600" : "text-red-600"}>{statusText[status]}</strong>
           {status === "closed" && (
-            <button onClick={() => setAttempt((n) => n + 1)} className="rounded border border-zinc-400 px-2 py-0.5 text-sm">
+            <button
+              onClick={() => connect(WS_URL)}
+              className="rounded border border-zinc-400 px-2 py-0.5 text-sm"
+            >
               ต่อใหม่ (ต้องกดเอง)
             </button>
           )}
         </p>
         <div className="flex gap-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อเล่น" className="w-40 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700" />
-          <button onClick={() => send({ type: "nick", name })} className="rounded bg-zinc-600 px-3 py-1 text-white">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="ชื่อเล่น"
+            className="w-40 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+          />
+          <button onClick={() => sendAndLog({ type: "nick", name })} className="rounded bg-zinc-600 px-3 py-1 text-white">
             ตั้งชื่อ
           </button>
         </div>
@@ -85,12 +93,17 @@ export default function RawChatLesson() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            send({ type: "chat", text });
+            sendAndLog({ type: "chat", text });
             setText("");
           }}
           className="flex gap-2"
         >
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="พิมพ์ข้อความถึงทุกคน" className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700" />
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="พิมพ์ข้อความถึงทุกคน"
+            className="flex-1 rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
+          />
           <button className="rounded bg-indigo-600 px-3 py-1 text-white">ส่ง</button>
         </form>
       </section>
