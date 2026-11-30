@@ -1,38 +1,92 @@
-import type { Socket } from 'socket.io-client';
+// บท 05: เชื่อมต่อ ตัดการเชื่อมต่อ และ reconnect (ฝั่ง client)
+//
+// ฝึก: ฟัง event ของ socket และ Manager ของ Socket.IO
+// socket แจ้ง connect ทุกครั้งที่ต่อติด และส่ง reason มากับ disconnect ตอนหลุด
+// ถ้า client หรือ server ตั้งใจตัดสาย ต้องเรียก connect() เอง
+// ถ้าสายขาด เช่น server ล่ม Manager จะลองต่อใหม่ให้เอง
+//
+// ไฟล์นี้คือ Zustand store ของหน้าเว็บบท 05
+// - state: socket, reports (8 บรรทัดล่าสุด), status (คำตอบล่าสุดจาก server)
+// - prepare: สร้าง socket และติด listener (ข้อ 3 และ 4) แล้วคืนฟังก์ชันเก็บกวาด
+// - connect, disconnect, kick: ต่อสาย ตัดสายเอง หรือให้ server ตัด
+// - dispose: ตัดสาย เก็บกวาด listener แล้วคืนค่าเริ่มต้น
+// ตัวอย่าง: askStatus ถามว่า server เห็นใครต่ออยู่ แล้วเก็บคำตอบลง status
+
+import { io, type ManagerOptions, type Socket } from 'socket.io-client';
+import { create } from 'zustand';
 import { todo } from '../../kit/todo.ts';
 import type { Status } from './server.ts';
 
-// บท 05: เชื่อมต่อ ตัดการเชื่อมต่อ และ reconnect (ฝั่ง client)
-//
-// ฝึก: socket.on('connect'), socket.on('disconnect', reason), socket.io.on('reconnect_attempt' / 'reconnect')
-//
-// socket แจ้ง 'connect' ทุกครั้งที่ต่อติด (ครั้งแรก และทุกครั้งที่ต่อใหม่ได้) และ 'disconnect' พร้อม reason ทุกครั้งที่หลุด
-// reason บอกว่าใครตัด: 'io client disconnect' (เราเรียก socket.disconnect() เอง), 'io server disconnect' (server ตัด),
-// 'transport close' (สายขาด เช่น server ล่ม) สองแบบแรก socket ไม่ต่อใหม่เอง แบบที่สามมันต่อใหม่เอง
-// การต่อใหม่เป็นงานของ Manager (socket.io) ที่อยู่ใต้ socket: event ของการต่อใหม่จึงฟังที่ socket.io ไม่ใช่ที่ socket
-//
-// ตัวอย่าง: ถาม gateway ด้วย event 'status' ว่าตอนนี้ server เห็นใครต่ออยู่บ้าง (เขียนเสร็จแล้ว)
-//   return socket.emitWithAck('status');
-export function askStatus(socket: Socket): Promise<Status> {
-  return socket.emitWithAck('status');
-}
+type ReconnectOptions = Partial<
+  Pick<ManagerOptions, 'transports' | 'reconnectionDelay' | 'reconnectionDelayMax' | 'randomizationFactor'>
+>;
 
-// ข้อ 3: ทุกครั้งที่ socket ต่อติด ให้เรียก report('connect ' + id ของ socket)
-//        และทุกครั้งที่หลุด ให้เรียก report('disconnect ' + reason)
-// แนวทาง: ฟังสอง event ของ socket ด้วย socket.on; reason มาเป็นค่าแรกของ event หลุด และ socket.id มีค่าเฉพาะตอนต่อติดแล้ว
-export function watchStatus(socket: Socket, report: (line: string) => void): void {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void socket;
-  void report;
-}
+type LessonState = {
+  socket: Socket | null;
+  reports: string[];
+  status: Status | null;
+  prepare: (url: string, options?: ReconnectOptions) => () => void;
+  connect: () => void;
+  disconnect: () => void;
+  kick: () => void;
+  askStatus: () => Promise<'ok' | 'offline' | 'no-ack'>;
+  dispose: () => void;
+};
 
-// ข้อ 4: ทุกครั้งที่ Manager ลองต่อใหม่ ให้เรียก report('reconnect_attempt ' + ครั้งที่)
-//        และเมื่อต่อใหม่ได้แล้ว ให้เรียก report('reconnect ' + จำนวนครั้งที่ลอง)
-// แนวทาง: Manager ของ socket คือ socket.io (ไม่ใช่ socket เอง); สอง event นี้ส่งตัวเลขมาเป็นค่าแรก
-export function watchReconnect(socket: Socket, report: (line: string) => void): void {
-  // 👉 ลบ todo(4) แล้วเขียนคำตอบแทน
-  todo(4);
-  void socket;
-  void report;
-}
+export const useLesson = create<LessonState>((set, get) => ({
+  socket: null,
+  reports: [],
+  status: null,
+
+  prepare: (url, options) => {
+    // check เท่านั้นที่ส่ง options เพื่อกำหนดสายและเวลาลองต่อใหม่
+    const socket = io(`${url}/lesson05`, { ...options, autoConnect: false, forceNew: true });
+    const report = (line: string) => set(({ reports }) => ({ reports: [line, ...reports].slice(0, 8) }));
+
+    // ข้อ 3: ตอนต่อติดให้ report ว่า "connect <id>" ตอนหลุดให้ report ว่า "disconnect <reason>"
+    // แนวทาง: ฟังสอง event ของ socket ด้วย on อ่าน id ตอนต่อติด ส่วน reason มาเป็นค่าแรกตอนหลุด
+    // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+    todo(3);
+    void report;
+
+    // ข้อ 4: ให้ report ว่า "reconnect_attempt <ครั้งที่>" ตอนลอง และ "reconnect <ครั้งที่>" ตอนต่อได้
+    // แนวทาง: ฟังสอง event ที่ Manager ของ socket ตัวเลขครั้งที่ลองมาเป็นค่าแรก
+    // 👉 ลบ todo(4) แล้วเขียนคำตอบแทน
+    todo(4);
+
+    set({ socket });
+    return get().dispose;
+  },
+
+  connect: () => {
+    get().socket?.connect();
+  },
+
+  disconnect: () => {
+    get().socket?.disconnect();
+  },
+
+  kick: () => {
+    get().socket?.emit('kick-me');
+  },
+
+  askStatus: async () => {
+    const { socket } = get();
+    if (!socket?.connected) return 'offline';
+    try {
+      const status = await socket.timeout(2000).emitWithAck('status');
+      set({ status });
+      return 'ok';
+    } catch {
+      return 'no-ack';
+    }
+  },
+
+  dispose: () => {
+    const { socket } = get();
+    socket?.disconnect();
+    socket?.removeAllListeners();
+    socket?.io.removeAllListeners();
+    set({ socket: null, reports: [], status: null });
+  },
+}));
