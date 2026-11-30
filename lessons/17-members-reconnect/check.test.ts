@@ -1,23 +1,30 @@
 // check ของบท 17 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 17
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { joinRoom, leaveRoom } from '../15-chat-rooms/client.ts';
-import { keepRoom, watchMembers } from './client.ts';
-import Lesson17Module, { ChatGateway, type ChatMessage, type CountReply, type MembersUpdate, type RoomName } from './server.ts';
+import { collect, connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
+import { useLesson } from './client.ts';
+import Lesson17Module, { ChatGateway, type CountReply, type MembersUpdate, type RoomName } from './server.ts';
 
-const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
+const exercise = exercises(import.meta.url, ['client.ts', 'server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
+let stopStore: (() => void) | undefined;
+let restartApp: INestApplication | undefined;
 
 beforeAll(async () => {
   server = await startLesson(Lesson17Module);
 });
-afterEach(() => {
-  vi.restoreAllMocks();
+afterEach(async () => {
+  stopStore?.();
+  stopStore = undefined;
   opened.splice(0).forEach((socket) => socket.close());
+  await restartApp?.close();
+  restartApp = undefined;
+  vi.restoreAllMocks();
+  useLesson.setState(initialState, true);
 });
 afterAll(() => server.close());
 
@@ -27,6 +34,9 @@ async function as(name: string, url = server.url) {
   opened.push(socket);
   return socket;
 }
+
+const joinRoom = (socket: Socket, room: RoomName) => socket.timeout(2000).emitWithAck('room:join', { room });
+const leaveRoom = (socket: Socket, room: RoomName) => socket.timeout(2000).emitWithAck('room:leave', { room });
 
 // ถาม condition ซ้ำทุก 20 ms จนเป็นจริง หรือครบเวลา (condition เป็น async ได้)
 async function until(condition: () => boolean | Promise<boolean>, timeoutMs = 2000): Promise<boolean> {
@@ -44,6 +54,7 @@ const last = (updates: MembersUpdate[], room: string) => updates.filter((u) => u
 async function openOn(port: number): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [Lesson17Module] }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
+  restartApp = app;
   await app.listen(port, '127.0.0.1');
   return app;
 }
@@ -79,19 +90,26 @@ it('ตัวอย่าง: handleDisconnect มาช้าไป socket อ�
   expect(gateway.roomsAtDisconnect, 'เมื่อถึง handleDisconnect แล้ว socket ควรออกจากทุกห้อง').toEqual([]);
 });
 
-it('ตัวอย่าง: watchMembers ฟัง room:members แล้วคืน stop', async () => {
+it('ตัวอย่าง: watchMembers เก็บรายชื่อห้องที่เลือก แล้ว stop ถอดหูฟัง', async () => {
   const alice = await as('Alice');
-  const got: MembersUpdate[] = [];
-  const stop = watchMembers(alice, (update) => got.push(update));
-  await joinRoom(alice, 'Tech');
-  await until(() => got.length > 0);
-  console.log('watchMembers ได้ห้อง:', got[0]?.room);
-  expect(got[0]?.room, 'watchMembers ควรได้รับรายชื่อของห้อง Tech').toBe('Tech');
-  stop();
-  await joinRoom(alice, 'Random');
-  await sleep(100);
-  console.log('หลัง stop ได้อีกกี่ครั้ง:', got.length - 1);
-  expect(got.length, 'หลัง stop แล้ว หูฟังนี้ไม่ควรได้รับ room:members เพิ่ม').toBe(1);
+  const bob = await as('Bob');
+  useLesson.setState({ socket: alice, room: 'Tech' });
+  stopStore = useLesson.getState().watchMembers();
+
+  const firstUpdate = waitFor<MembersUpdate>(alice, 'room:members', 2000);
+  const [update] = await Promise.all([firstUpdate, joinRoom(alice, 'Tech')]);
+  const { room, members } = useLesson.getState();
+  console.log('watchMembers ได้:', { room, members });
+  expect(update.room, 'server ควรส่งรายชื่อของห้อง Tech หลังเข้าห้อง').toBe('Tech');
+  expect(members, 'watchMembers ควรเก็บรายชื่อของห้อง Tech แม้รายชื่อจะว่าง').toEqual(update.members);
+
+  stopStore();
+  stopStore = undefined;
+  const nextUpdate = waitFor<MembersUpdate>(alice, 'room:members', 2000);
+  const [afterStop] = await Promise.all([nextUpdate, joinRoom(bob, 'Tech')]);
+  expect(afterStop.room, 'Alice ยังอยู่ใน Tech จึงควรได้รับ event เมื่อ Bob เข้าห้อง').toBe('Tech');
+  console.log('หลัง stop รายชื่อใน store ยังเท่าเดิม:', useLesson.getState().members === members);
+  expect(useLesson.getState().members, 'หลัง stop รายชื่อใน store ควรคงเดิม เพราะถอดหูฟังตัวเดิมแล้ว').toBe(members);
 });
 
 exercise(1, 'membersOf คืนชื่อสมาชิกไม่ซ้ำ เรียงตามตัวอักษร (room:members ตอนเข้าและออก)', async () => {
@@ -134,6 +152,8 @@ exercise(2, "'disconnecting' บอกทุกห้องที่คนหล
   await joinRoom(alice, 'General');
   await joinRoom(alice, 'Random');
   const gateway = server.app.get(ChatGateway);
+  const ready = await until(() => bobGot.length >= 2 && carolGot.length >= 2);
+  expect(ready, 'Bob กับ Carol ควรได้รับรายชื่อเมื่อเข้าห้องเองและเมื่อ Alice เข้ามา').toBe(true);
   const announce = vi.spyOn(gateway, 'announce');
   const before = { bob: bobGot.length, carol: carolGot.length };
   const aliceId = alice.id;
@@ -150,70 +170,64 @@ exercise(2, "'disconnecting' บอกทุกห้องที่คนหล
   console.log('Alice หลุด · Random เหลือ:', last(toCarol, 'Random'));
 });
 
-exercise(3, 'keepRoom ขอเข้าห้องที่อยู่ตอนนั้นซ้ำหลัง reconnect และ stop ถอดหูฟังตัวเดิม', async () => {
-  let app: INestApplication | undefined = await openOn(0);
+exercise(3, 'start ขอเข้าห้องที่เลือกซ้ำหลัง reconnect และ stop ถอดหูฟังตัวเดิม', async () => {
+  const app = await openOn(0);
   const port = Number(new URL(await app.getUrl()).port);
-  const url = `http://127.0.0.1:${port}`;
-  // socket แบบหน้าเว็บ: ต่อใหม่เองได้ (เร็วๆ: รอ 100 ms ก่อนลองครั้งแรก ไม่เกิน 200 ms)
-  const alice = io(`${url}/lesson17`, {
-    forceNew: true,
+  const url = 'http://127.0.0.1:' + port;
+  stopStore = useLesson.getState().start(url, 'token-alice', {
     transports: ['websocket'],
-    autoConnect: false,
     reconnectionDelay: 100,
     reconnectionDelayMax: 200,
     randomizationFactor: 0,
-    auth: { token: 'token-alice' },
   });
-  opened.push(alice);
-  const seen: string[] = [];
-  const mine = () => seen.push('connect');
-  alice.on('connect', mine); // หูฟังของ check เอง stop ต้องไม่ถอดตัวนี้
-  const listeners = () => alice.listeners('connect').length + alice.io.listeners('reconnect').length;
-  const before = listeners();
+  const alice = useLesson.getState().socket!;
+  const mine = () => {};
+  const sent: string[] = [];
+  alice.on('connect', mine);
+  alice.onAnyOutgoing((event) => sent.push(event));
 
-  let current: RoomName | null = null;
-  try {
-    const stop = keepRoom(alice, () => current);
-    alice.connect();
-    expect(await until(() => alice.connected), 'Alice ควรเชื่อมต่อ server ได้ครั้งแรก').toBe(true);
-    await joinRoom(alice, 'General');
-    current = 'General';
-    await leaveRoom(alice, 'General');
-    await joinRoom(alice, 'Random');
-    current = 'Random';
-    const idBefore = alice.id;
+  useLesson.getState().connect();
+  expect(await until(() => useLesson.getState().connected), 'Alice ควรต่อติดครั้งแรกหลังเรียก connect').toBe(true);
+  expect(sent, 'ถ้ายังไม่ได้เลือกห้อง ตอนต่อติดครั้งแรกไม่ควรส่งคำขอเข้าห้อง').not.toContain('room:join');
+  expect(await useLesson.getState().loadRooms(), 'ขอรายชื่อห้องหลังต่อติดแล้วควรได้ ack').toBeNull();
+  expect(useLesson.getState().rooms, 'room:list ควรเติมชื่อห้องให้ปุ่มบนหน้าเว็บ').toEqual(['General', 'Random', 'Tech']);
 
-    await app.close(); // สายหลุด: ห้องของทุก socket หายไป
-    app = undefined;
-    await sleep(450);
-    const again = await openOn(port); // server กลับมาที่พอร์ตเดิม ยังไม่มีใครอยู่ห้องไหน
-    app = again;
-    await until(() => alice.connected, 3000);
-    expect(alice.connected, 'Socket.IO ควรต่อใหม่เองเมื่อ server กลับมา (บท 05)').toBe(true);
-    expect(alice.id, 'หลังต่อใหม่ Alice ควรได้ socket id ใหม่').not.toBe(idBefore);
-    await until(async () => (await inRoom(again, 'Random')).includes('Alice'), 2000);
-    const random = await inRoom(again, 'Random');
-    const general = await inRoom(again, 'General');
-    console.log('ต่อใหม่แล้ว id เปลี่ยน:', idBefore !== alice.id);
-    console.log('หลังต่อใหม่ Random:', random, 'General:', general);
-    expect(general, 'Alice กลับเข้า General ห้องตอนเริ่ม: ถาม getRoom() ข้างใน handler ทุกครั้งที่ต่อติด ไม่ใช่ครั้งเดียวตอนเรียก keepRoom').not.toContain('Alice');
-    expect(random, "หลังต่อใหม่ Alice ควรอยู่ Random อีกครั้ง (ถ้าไม่อยู่ห้องไหนเลย: ฟัง 'connect' ทุกครั้งที่ต่อติด แล้ว joinRoom หรือยัง?)").toContain('Alice');
+  const enteringGeneral = useLesson.getState().changeRoom('General');
+  const switchingToRandom = useLesson.getState().changeRoom('Random');
+  expect(await enteringGeneral, 'Alice ควรเข้าห้อง General ได้').toBeNull();
+  expect(await switchingToRandom, 'Alice ควรออกจาก General แล้วเข้า Random ได้').toBeNull();
+  expect(await inRoom(app, 'General'), 'สลับห้องก่อน ack แรกมา ก็ควรออกจาก General ได้').not.toContain('Alice');
+  expect(useLesson.getState().members, 'สมาชิกอาจว่าง แต่การเข้าห้อง Random ควรได้รับ room:members').not.toBeNull();
+  const idBefore = alice.id;
 
-    const bob = await as('Bob', url);
-    await joinRoom(bob, 'Random');
-    const got = collect<ChatMessage>(alice, 'chat:message');
-    await bob.timeout(2000).emitWithAck('chat:send', { room: 'Random', text: 'ยังอยู่ไหม' });
-    await until(() => got.some((m) => m.text === 'ยังอยู่ไหม'), 1000);
-    const message = got.find((m) => m.text === 'ยังอยู่ไหม');
-    console.log('Alice ได้ข้อความ:', message && `${message.from}: ${message.text}`);
-    expect(message, 'Alice กลับเข้า Random แล้วควรได้ข้อความของ Bob อีก').toBeDefined();
+  await app.close(); // สายหลุด: ห้องของทุก socket หายไป
+  restartApp = undefined;
+  expect(await until(() => !useLesson.getState().connected), 'ตอนสายหลุด state ควรบอกว่าตัดการเชื่อมต่อแล้ว').toBe(true);
+  expect(useLesson.getState().room, 'ตอนหลุดควรจำไว้ว่า Alice เลือก Random').toBe('Random');
+  expect(useLesson.getState().members, 'ตอนหลุดต้องล้างรายชื่อ รอ room:members หลังกลับเข้าห้อง').toBeNull();
+  await sleep(450);
+  const again = await openOn(port); // server กลับมาที่พอร์ตเดิม ยังไม่มีใครอยู่ห้องไหน
+  expect(await until(() => useLesson.getState().connected, 3000), 'Socket.IO ควรต่อใหม่เองเมื่อ server กลับมา (บท 05)').toBe(true);
+  expect(alice.id, 'หลังต่อใหม่ Alice ควรได้ socket id ใหม่').not.toBe(idBefore);
+  await until(async () => (await inRoom(again, 'Random')).includes('Alice'));
+  const random = await inRoom(again, 'Random');
+  const general = await inRoom(again, 'General');
+  console.log('ต่อใหม่แล้ว id เปลี่ยน:', idBefore !== alice.id);
+  console.log('หลังต่อใหม่ Random:', random, 'General:', general);
+  expect(general, 'ถ้ากลับเข้า General ให้ลองอ่าน room จาก store ข้างใน handler ทุกครั้งที่ต่อติด').not.toContain('Alice');
+  expect(random, "หลังต่อใหม่ Alice ควรอยู่ Random (ดูว่าใช้ on ฟัง 'connect' ทุกครั้ง และสะกด 'room:join' ตรงกัน)").toContain('Alice');
 
-    stop();
-    console.log('หลัง stop หูฟัง connect เหลือ:', alice.listeners('connect').length, '(ของ check เอง)');
-    expect(listeners(), "stop ควรถอดหูฟังที่ keepRoom ตั้งไว้ออก ให้เหลือเท่าก่อนเรียก keepRoom (off ด้วย handler ตัวเดิม)").toBe(before);
-    expect(alice.listeners('connect'), "stop ต้องไม่ถอดหูฟัง 'connect' ของคนอื่น (socket.off('connect') ไม่ใส่ handler ถอดทุกตัว)").toContain(mine);
-  } finally {
-    opened.splice(0).forEach((socket) => socket.close());
-    await app?.close();
-  }
+  const bob = await as('Bob', url);
+  await joinRoom(bob, 'Random');
+  await bob.timeout(2000).emitWithAck('chat:send', { room: 'Random', text: 'ยังอยู่ไหม' });
+  await until(() => useLesson.getState().messages.some((message) => message.text === 'ยังอยู่ไหม'));
+  const message = useLesson.getState().messages.find((message) => message.text === 'ยังอยู่ไหม');
+  console.log('Alice ได้ข้อความ:', message && message.from + ': ' + message.text);
+  expect(message, 'Alice กลับเข้า Random แล้ว store ควรได้ข้อความของ Bob อีก').toMatchObject({ from: 'Bob', room: 'Random' });
+
+  stopStore();
+  stopStore = undefined;
+  console.log('หลัง stop หูฟัง connect เหลือ:', alice.listeners('connect').length, '(ของ check เอง)');
+  expect(alice.listeners('connect'), "stop ควรถอดเฉพาะหูฟังของ store (ใช้ off กับ handler ตัวเดิม และเก็บหูฟังของ check ไว้)").toEqual([mine]);
+  expect(alice.io.listeners('reconnect'), 'ถ้าตั้งหูฟังไว้ที่ Manager ให้ stop ถอดหูฟังนั้นออกด้วย').toHaveLength(0);
 });
