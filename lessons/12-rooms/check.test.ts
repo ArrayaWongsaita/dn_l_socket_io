@@ -5,18 +5,21 @@ import { Server } from 'socket.io';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { joinRoom, leaveRoom, myRooms, sayInRoom } from './client.ts';
+import { useLesson } from './client.ts';
 import Lesson12Module, { Lesson12Gateway, type Joined, type RoomsReply, type Said } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
 
 beforeAll(async () => {
   server = await startLesson(Lesson12Module);
 });
 afterEach(() => {
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.getState().socket?.close();
+  useLesson.setState(initialState, true); // คืน store เป็นค่าเริ่มต้น แต่ละ test จะได้ไม่ปนกัน
 });
 afterAll(() => server.close());
 
@@ -59,12 +62,14 @@ function putInRoom(socket: Socket, room: string) {
   server.app.get(Lesson12Gateway).server.in(socket.id!).socketsJoin(room);
 }
 
-it("ตัวอย่าง: 'room:mine' ตอบว่า socket อยู่ห้องไหนบ้าง", async () => {
+it("ตัวอย่าง: action mine ถาม server ว่าอยู่ห้องไหนบ้าง", async () => {
   const tabs = await threeTabs();
-  const rooms = await myRooms(tabs.A);
-  console.log('A เพิ่งต่อเข้ามา อยู่ห้อง:', named(tabs, rooms));
+  useLesson.setState({ socket: tabs.A });
+  const rooms = await useLesson.getState().mine();
+  console.log('mine ได้:', named(tabs, rooms));
+  const raw = tabs.A as unknown as { join?: unknown; rooms?: unknown };
+  console.log('socket ฝั่ง client มี join/rooms ไหม:', typeof raw.join, typeof raw.rooms);
   expect(rooms).toEqual([tabs.A.id]);
-  console.log("socket ฝั่ง client มีคำสั่ง join ไหม:", typeof (tabs.A as unknown as { join?: unknown }).join);
 });
 
 exercise(1, "join ใส่ client เข้าห้อง แล้วตอบรายชื่อห้อง", async () => {
@@ -76,7 +81,7 @@ exercise(1, "join ใส่ client เข้าห้อง แล้วตอ�
   expect('rooms' in reply && Array.isArray(reply.rooms), 'ack ควรเป็น { rooms: [...] } (join ต้อง return array ของชื่อห้อง)').toBe(true);
   const rooms = (reply as { rooms: string[] }).rooms;
   expect(rooms, "ควรได้ห้อง id ของตัวเอง และ 'red' (ถ้าได้แค่ id ของตัวเอง แปลว่ายังไม่ได้ client.join หรือ join หลังจากอ่าน client.rooms แล้ว)").toEqual([tabs.A.id, 'red']);
-  expect(await myRooms(tabs.A), "ถามซ้ำด้วย 'room:mine' ต้องเห็น red จริง (ห้องต้องมาจาก client.rooms ไม่ใช่ array ที่พิมพ์เอง)").toEqual([tabs.A.id, 'red']);
+  expect(await tabs.A.emitWithAck('room:mine'), "ถามซ้ำด้วย 'room:mine' ต้องเห็น red จริง (ห้องต้องมาจาก client.rooms ไม่ใช่ array ที่พิมพ์เอง)").toEqual([tabs.A.id, 'red']);
 
   await until(() => joined.B.length > 0);
   await sleep(100);
@@ -97,7 +102,7 @@ exercise(2, "say ส่ง 'room:said' ถึงทุกคนในห้อ�
   const said = { A: collect<Said>(tabs.A, 'room:said'), B: collect<Said>(tabs.B, 'room:said'), C: collect<Said>(tabs.C, 'room:said') };
   const errors = collect(tabs.A, 'exception'); // Nest ส่ง 'exception' กลับมา ถ้า handler พัง
 
-  expect(await sayInRoom(tabs.A, 'red', 'สวัสดีห้องแดง')).toEqual({ ok: true });
+  expect(await tabs.A.emitWithAck('room:say', { room: 'red', text: 'สวัสดีห้องแดง' })).toEqual({ ok: true });
   await until(() => said.A.length > 0 && said.B.length > 0);
   await sleep(100);
   console.log("A (red) พูดในห้อง red แล้ว ใครได้ 'room:said':", who(said), ' (A, B อยู่ red; C อยู่ blue)');
@@ -106,11 +111,11 @@ exercise(2, "say ส่ง 'room:said' ถึงทุกคนในห้อ�
   expect(who(said), "A และ B (ห้อง red) ควรได้ 'room:said' (ถ้าไม่มีใครได้ ดูชื่อ event 'room:said'; ถ้าได้แค่ B แปลว่าใช้ client.to ที่ข้ามคนส่ง ข้อนี้ใช้ this.server.to)").toBe('A, B');
   expect(said.B, 'สิ่งที่ส่งควรเป็น said ทั้งก้อน { room, from, text } ครั้งเดียว').toEqual([{ room: 'red', from: tabs.A.id, text: 'สวัสดีห้องแดง' }]);
 
-  const outsider = await sayInRoom(tabs.C, 'red', 'แอบพูดเข้าห้องแดง');
+  const outsider = await tabs.C.emitWithAck('room:say', { room: 'red', text: 'แอบพูดเข้าห้องแดง' });
   console.log('C (ไม่ได้อยู่ red) ลองพูดเข้า red ได้ ack:', outsider);
 
-  console.log('B ออกจาก red ได้ ack:', named(tabs, await leaveRoom(tabs.B, 'red')));
-  await sayInRoom(tabs.A, 'red', 'B ยังอยู่ไหม');
+  console.log('B ออกจาก red ได้ ack:', named(tabs, await tabs.B.emitWithAck('room:leave', { room: 'red' })));
+  await tabs.A.emitWithAck('room:say', { room: 'red', text: 'B ยังอยู่ไหม' });
   await until(() => said.A.length > 1);
   await sleep(100);
   console.log('A พูดอีกครั้ง (หลัง B ออก):', { A: said.A.length, B: said.B.length, C: said.C.length });
@@ -118,7 +123,7 @@ exercise(2, "say ส่ง 'room:said' ถึงทุกคนในห้อ�
   expect(said.B.map((s) => s.text), 'B ออกจาก red แล้ว ไม่ควรได้ข้อความใหม่ของ red').toEqual(['สวัสดีห้องแดง']);
 });
 
-exercise(3, "joinRoom ขอเข้าห้องด้วย emitWithAck แล้วตัดห้องของตัวเองออก", async () => {
+exercise(3, "join ขอเข้าห้องด้วย emitWithAck แล้วเก็บ rooms ที่ตัดห้องตัวเองออก", async () => {
   // server จิ๋วของ check เอง: เข้าห้องให้ทันทีแล้วตอบรายชื่อห้อง (จึงไม่ต้องรอข้อ 1)
   const http = createServer();
   const io = new Server(http);
@@ -132,16 +137,20 @@ exercise(3, "joinRoom ขอเข้าห้องด้วย emitWithAck แ
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   try {
     const tabs = await threeTabs(`http://127.0.0.1:${(http.address() as AddressInfo).port}`);
-    const hint = "joinRoom ไม่ได้คำตอบภายใน 1 วินาที: ใช้ emitWithAck หรือยัง? ชื่อ event สะกด 'room:join' ตรงไหม?";
-    const red = await within(joinRoom(tabs.A, 'red'), 1000, hint);
-    console.log("joinRoom(A, 'red') ได้:", named(tabs, red));
-    expect(red, "ควรได้ { rooms: ['red'] } (ถ้ามี id ของ A ปนมา แปลว่ายังไม่ได้ตัดห้องที่ชื่อเป็น socket.id ออก)").toEqual({ rooms: ['red'] });
-    const blue = await within(joinRoom(tabs.A, 'blue'), 1000, hint);
-    console.log("joinRoom(A, 'blue') ได้:", named(tabs, blue));
+    useLesson.setState({ socket: tabs.A, myId: tabs.A.id! });
+    const hint = "join ไม่ได้คำตอบภายใน 2 วินาที: ใช้ emitWithAck หรือยัง? ชื่อ event สะกด 'room:join' ตรงไหม?";
+    const red = await within(useLesson.getState().join('red'), 2000, hint);
+    console.log("join('red') ได้:", named(tabs, red), '→ rooms:', useLesson.getState().rooms);
+    expect(red, "ควรได้ { rooms: ['red'] } (ถ้าได้ undefined แปลว่ายังไม่ได้รอ ack; ถ้ามี id ของ A ปนมา แปลว่ายังไม่ได้ตัดห้องที่ชื่อเป็น socket.id ออก)").toEqual({ rooms: ['red'] });
+    expect(useLesson.getState().rooms, 'action join ควรเก็บ rooms ลง state ด้วย set({ rooms })').toEqual(['red']);
+    const blue = await within(useLesson.getState().join('blue'), 2000, hint);
+    console.log("join('blue') ได้:", named(tabs, blue), '→ rooms:', useLesson.getState().rooms);
     expect(blue, "เข้า blue ต่อ ควรได้ทั้งสองห้อง { rooms: ['red', 'blue'] } (ส่ง { room } ตามชื่อที่ได้มาหรือเปล่า?)").toEqual({ rooms: ['red', 'blue'] });
-    const wrong = await within(joinRoom(tabs.A, 'green' as 'red'), 1000, hint);
-    console.log("joinRoom(A, 'green') ได้:", wrong);
+    expect(useLesson.getState().rooms, 'rooms ใน state ควรตาม ack ล่าสุด').toEqual(['red', 'blue']);
+    const wrong = await within(useLesson.getState().join('green' as 'red'), 2000, hint);
+    console.log("join('green') ได้:", wrong, '→ rooms:', useLesson.getState().rooms);
     expect(wrong, 'ถ้า server ตอบ { error } ควรคืน { error } นั้นตามเดิม').toEqual({ error: 'มีแค่ห้อง red กับ blue' });
+    expect(useLesson.getState().rooms, 'ack ที่เป็น error ไม่ควรล้างห้องที่อยู่เดิม').toEqual(['red', 'blue']);
   } finally {
     io.close();
   }
