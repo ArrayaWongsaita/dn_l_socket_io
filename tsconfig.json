@@ -1,0 +1,5 @@
+{
+  // ไฟล์นี้บอก editor ว่าโปรเจกต์นี้มี 2 ส่วน: ฝั่ง server (NestJS) และฝั่งเว็บ (Next.js)
+  "files": [],
+  "references": [{ "path": "./tsconfig.api.json" }, { "path": "./web/tsconfig.json" }]
+}
