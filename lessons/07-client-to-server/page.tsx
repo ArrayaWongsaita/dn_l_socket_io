@@ -1,60 +1,39 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
+import { useCallback, useEffect } from "react";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
-import { clearNotes, fetchNotes, sendNote } from "./client.ts";
-import type { NoteBoard } from "./server.ts";
+import { useLesson } from "./client.ts";
 
 // บท 07: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // พิมพ์โน้ตแล้วกดส่ง: ใน log จะเห็น → note:send แต่ไม่มี ← กลับมา (บทนี้ server ยังไม่ตอบ)
 // ผลดูได้สองที่: terminal ของ API (Logger บอกว่าเก็บโน้ตแล้ว) และปุ่ม "ดูโน้ตบน server" (GET /lesson07/notes)
 // เปิดสองแท็บ: ส่งจากแท็บหนึ่ง แล้วกดดูโน้ตในอีกแท็บ (อีกแท็บไม่รู้เองจนกว่าจะถาม: บท 08 จะให้ server ส่งมาบอก)
 export default function ClientToServerLesson() {
-  const [socket] = useState(() => (typeof window === "undefined" ? null : io(API_URL + "/lesson07", { autoConnect: false })));
-  const [text, setText] = useState("");
-  const [board, setBoard] = useState<NoteBoard | null>(null);
-  const lastTypingSent = useRef(0);
+  const { socket, text, board, prepare, connect, loadNotes, typing, sendNote, clearNotes } =
+    useLesson();
   const { entries, add, clear } = useSocketLog(socket);
 
-  useEffect(() => {
-    if (!socket) return;
-    socket.connect();
-    return () => {
-      socket.disconnect();
-    };
-  }, [socket]);
-
   const load = useCallback(async () => {
-    try {
-      setBoard(await fetchNotes(API_URL));
-    } catch {
-      add("system", "GET /lesson07/notes ไม่สำเร็จ (รัน pnpm dev หรือยัง?)");
-    }
-  }, [add]);
+    await loadNotes(API_URL);
+    const { error } = useLesson.getState();
+    if (error) add("system", error);
+  }, [add, loadNotes]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    const stop = prepare(API_URL);
+    void load();
+    return stop;
+  }, [prepare, load]);
 
-  const typing = (value: string) => {
-    setText(value);
-    // บอก server ว่ากำลังพิมพ์ ไม่เกินทุก 2 วินาที (ไม่อย่างนั้นส่งทุกตัวอักษร)
-    if (socket?.connected && Date.now() - lastTypingSent.current > 2000) {
-      lastTypingSent.current = Date.now();
-      socket.emit("note:typing");
-    }
-  };
+  // รอให้ useSocketLog ติด listener ก่อนเริ่มต่อ
+  useEffect(() => {
+    if (socket) connect();
+  }, [socket, connect]);
 
   const send = () => {
-    if (!socket?.connected) {
-      add("system", "ยังไม่ได้ต่อ server");
-      return;
-    }
-    sendNote(socket, text);
-    setText("");
+    if (!sendNote()) add("system", "ยังไม่ได้ต่อ server");
   };
 
   return (
@@ -72,7 +51,7 @@ export default function ClientToServerLesson() {
           <button onClick={load} className="underline">
             ดูโน้ตบน server (GET)
           </button>
-          <button onClick={() => socket?.connected && clearNotes(socket)} className="underline">
+          <button onClick={clearNotes} className="underline">
             ล้างโน้ตทั้งหมด (note:clear)
           </button>
         </div>
