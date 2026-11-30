@@ -10,7 +10,7 @@ import { useLesson } from "./store.ts";
 // กด "ต่อ server" แล้วดู transport กับ log: เริ่มที่ polling แล้วเปลี่ยนเป็น websocket
 // เปิดสองแท็บ: แต่ละแท็บได้ socket id ของตัวเอง
 export default function WhatIsSocketIoLesson() {
-  const { socket, id, transport, reply, connect, ask } = useLesson();
+  const { socket, id, transports, reply, connect, ask } = useLesson();
   const { entries, clear } = useSocketLog(socket);
   const button = "rounded bg-indigo-600 px-3 py-1 text-white disabled:opacity-40";
 
@@ -25,7 +25,7 @@ export default function WhatIsSocketIoLesson() {
           socket id: <strong>{id || "- (ยังไม่ต่อ หรือยังไม่ได้ทำข้อ 2 และ 3)"}</strong>
         </p>
         <p>
-          transport: <strong>{transport}</strong>
+          transport: <strong>{transports.join(" → ") || "-"}</strong>
         </p>
         <p>
           คำตอบล่าสุด: <strong>{reply}</strong> (ping ตอบได้เมื่อทำข้อ 1 แล้ว)

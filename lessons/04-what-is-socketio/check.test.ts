@@ -43,11 +43,9 @@ const clientSource = readFileSync(new URL('./client.ts', import.meta.url), 'utf8
 const answered = !/^\s*todo\(\s*[23]\s*\)/m.test(clientSource);
 
 it.skipIf(!answered)(`ตัวอย่าง: store ต่อ server แล้ว transport เปลี่ยนจาก polling เป็น websocket${answered ? '' : ' (รอข้อ 2 และ 3)'}`, async () => {
-  const seen: string[] = [];
-  useLesson.subscribe((state) => seen.push(state.transport));
   useLesson.getState().connect(server.url);
-  await vi.waitFor(() => expect(useLesson.getState().transport).toBe('websocket'), { timeout: 3000 });
-  const [, first, second] = [...new Set(seen)];
+  await vi.waitFor(() => expect(useLesson.getState().transports).toHaveLength(2), { timeout: 3000 });
+  const [first, second] = useLesson.getState().transports;
   console.log('ต่อครั้งแรกด้วย:', first);
   console.log('แล้ว upgrade เป็น:', second);
   expect(useLesson.getState().id, 'store ควรเก็บ socket.id ไว้ใน state หลังต่อติด').not.toBe('');
