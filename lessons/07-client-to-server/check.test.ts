@@ -3,15 +3,16 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io-client';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
-import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { clearNotes, fetchNotes, sendNote } from './client.ts';
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
+import { collect, connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
+import { useLesson } from './client.ts';
 import Lesson07Module, { NoteStore } from './server.ts';
 
-const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
+const exercise = exercises(import.meta.url, ['client.ts', 'server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 let store: NoteStore;
 const opened: Socket[] = [];
+const initialState = useLesson.getState();
 
 beforeAll(async () => {
   server = await startLesson(Lesson07Module);
@@ -19,6 +20,8 @@ beforeAll(async () => {
 });
 afterEach(() => {
   opened.splice(0).forEach((socket) => socket.close());
+  useLesson.getState().socket?.disconnect();
+  useLesson.setState(initialState, true);
 });
 afterAll(() => server.close());
 
@@ -38,12 +41,37 @@ async function until(condition: () => boolean, timeoutMs = 1000): Promise<boolea
 }
 
 it('ตัวอย่าง: clearNotes ส่ง note:clear แล้วโน้ตบน server หายหมด', async () => {
-  const socket = await lessonSocket();
-  console.log('ก่อน clearNotes ได้:', (await fetchNotes(server.url)).notes);
-  console.log('clearNotes คืนค่า:', clearNotes(socket)); // emit ส่งแล้วไปต่อเลย ไม่มีคำตอบกลับมา
+  store.clear();
+  store.add({ text: 'โน้ตแรก (server ใส่ไว้ให้)' });
+  store.lastTyping = null;
+
+  const { prepare, connect, loadNotes, clearNotes } = useLesson.getState();
+  prepare(server.url);
+  const socket = useLesson.getState().socket;
+  expect(socket, 'prepare ควรสร้าง socket แล้วเก็บไว้ใน state ก่อน connect').not.toBeNull();
+  const connected = waitFor(socket!, 'connect', 2000);
+  connect();
+  await connected;
+
+  await loadNotes(server.url);
+  const before = useLesson.getState();
+  console.log('ก่อน clearNotes ได้:', before.board?.notes);
+  expect(before.error, 'GET ควรอ่านบอร์ดได้ (ตรวจที่อยู่ /lesson07/notes)').toBe('');
+  expect(before.board?.notes.map((note) => note.text), 'GET ก่อนล้างควรเห็นโน้ตที่ server ใส่ไว้ให้')
+    .toEqual(['โน้ตแรก (server ใส่ไว้ให้)']);
+
+  const result = clearNotes();
+  console.log('clearNotes คืนค่า:', result); // emit ส่งแล้วไปต่อเลย ไม่มีคำตอบกลับมา
   await until(() => store.notes.length === 0);
-  console.log('รอสักครู่แล้ว GET ได้:', (await fetchNotes(server.url)).notes);
-  expect(store.notes).toEqual([]);
+  await loadNotes(server.url);
+  const after = useLesson.getState();
+  console.log('รอสักครู่แล้ว GET ได้:', after.board?.notes);
+  expect(result, 'clearNotes ส่งแล้วไปต่อเลย จึงไม่ต้องคืนค่าจาก emit').toBeUndefined();
+  expect(store.notes, "หลังส่ง 'note:clear' แล้ว server ควรล้างโน้ตทั้งหมด (ดูชื่อ event ว่าตรงกันไหม)").toEqual([]);
+  expect(after.board, 'GET หลังล้างควรอัปเดต state ด้วยบอร์ดว่างจาก server').toEqual({
+    notes: [],
+    lastTyping: null,
+  });
 });
 
 exercise(1, "gateway รับ 'note:send' แล้วเก็บโน้ต (และไม่พังเมื่อ body แปลก)", async () => {
@@ -91,14 +119,16 @@ exercise(3, "sendNote ส่ง 'note:send' พร้อม { text }", async () 
   await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', resolve));
   try {
     const socket = await connectTo(`http://127.0.0.1:${(http.address() as AddressInfo).port}`, '/lesson07');
-    opened.push(socket);
-    sendNote(socket, 'โทรหาแม่');
-    await until(() => received.length > 0);
+    useLesson.setState({ socket, text: 'โทรหาแม่' });
+    useLesson.getState().sendNote();
+    await until(() => received.length > 0, 2000);
+    await sleep(100);
     console.log('server ได้รับ:', JSON.stringify(received));
     expect(received.length, 'sendNote ควรส่ง event ออกไป 1 ครั้ง (ถ้าไม่ได้อะไรเลย ดูว่าเรียก socket.emit แล้ว)').toBe(1);
     expect(received[0].event, "ชื่อ event ควรเป็น 'note:send' ตรงทุกตัวอักษร ไม่อย่างนั้น gateway ไม่รู้จัก").toBe('note:send');
     expect(received[0].args, "ข้อมูลควรเป็น object { text } ตัวเดียว (ถ้าได้ข้อความเปล่าๆ store.add จะไม่เก็บ: ห่อด้วย { text })").toEqual([{ text: 'โทรหาแม่' }]);
   } finally {
-    io.close();
+    useLesson.getState().socket?.disconnect();
+    await io.close();
   }
 });
