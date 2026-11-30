@@ -4,19 +4,27 @@ import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import type { Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
-import { listenWelcome, sayHello } from './client.ts';
+import { collect, connectTo, exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
+import { useLesson } from './client.ts';
 import Lesson08Module, { type HelloReply, replyTo, type Welcome, welcomeFor } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
+const initialState = useLesson.getState();
 let server: Awaited<ReturnType<typeof startLesson>>;
 const opened: Socket[] = [];
+let stopStore: (() => void) | undefined;
+let tiny: Awaited<ReturnType<typeof tinyServer>> | undefined;
 
 beforeAll(async () => {
   server = await startLesson(Lesson08Module);
 });
-afterEach(() => {
+afterEach(async () => {
+  stopStore?.();
+  stopStore = undefined;
   opened.splice(0).forEach((socket) => socket.close());
+  await tiny?.close();
+  tiny = undefined;
+  useLesson.setState(initialState, true);
 });
 afterAll(() => server.close());
 
@@ -25,6 +33,17 @@ async function lessonSocket(setup?: (socket: Socket) => void): Promise<Socket> {
   const socket = await connectTo(server.url, '/lesson08', setup);
   opened.push(socket);
   return socket;
+}
+
+// เริ่ม store เหมือนหน้าเว็บ: start ก่อน (ติดตัวฟัง) แล้วค่อย connect
+async function startStore(url: string): Promise<Socket> {
+  stopStore = useLesson.getState().start(url);
+  const { socket, connect } = useLesson.getState();
+  expect(socket, 'start ควรเก็บ socket ลง state ก่อนเรียก connect').not.toBeNull();
+  const connected = waitFor(socket!, 'connect', 3000);
+  connect();
+  await connected;
+  return socket!;
 }
 
 // ถาม condition ซ้ำทุก 20 ms จนเป็นจริง หรือครบเวลา (แล้วคืนว่าเป็นจริงไหม)
@@ -55,39 +74,36 @@ async function tinyServer() {
 }
 
 it('ตัวอย่าง: whoami ตอบด้วย client.emit ไปที่ socket ที่ถามเท่านั้น', async () => {
-  const alice = await lessonSocket();
+  const alice = await startStore(server.url);
   const bob = await lessonSocket();
   const aliceGot = collect(alice, 'whoami:reply');
   const bobGot = collect(bob, 'whoami:reply');
-  alice.emit('whoami');
+  useLesson.getState().askWhoami();
   await until(() => aliceGot.length > 0);
   await sleep(200);
   console.log('id ของ alice:', alice.id);
   console.log('alice ได้:', aliceGot);
   console.log('bob ได้:', bobGot);
-  expect(aliceGot).toEqual([{ id: alice.id }]);
-  expect(bobGot).toEqual([]);
+  expect(aliceGot, "แท็บที่ส่ง whoami ควรได้ 'whoami:reply' พร้อม id ของตัวเอง").toEqual([{ id: alice.id }]);
+  expect(useLesson.getState().myId, "myId ควรมาจากข้อมูลใน 'whoami:reply'").toBe(alice.id);
+  expect(bobGot, 'bob ไม่ได้ถาม คำตอบควรส่งด้วย emit ของ socket คนถามเท่านั้น').toEqual([]);
 });
 
-it('ตัวอย่าง: listenWelcome ฟัง welcome ไว้ก่อนต่อ แล้ว stop() เลิกฟัง', async () => {
-  const tiny = await tinyServer();
-  try {
-    const shown: Welcome[] = [];
-    let stop = () => {};
-    const socket = await connectTo(tiny.url, '/lesson08', (s) => {
-      stop = listenWelcome(s, (welcome) => shown.push(welcome));
-    });
-    opened.push(socket);
-    await until(() => shown.length > 0);
-    console.log('listenWelcome ได้:', shown);
-    console.log("ก่อน stop() listener ของ 'welcome' มี:", socket.listeners('welcome').length);
-    stop();
-    console.log("หลัง stop() เหลือ:", socket.listeners('welcome').length);
-    expect(shown).toEqual([welcomeFor(socket.id!)]);
-    expect(socket.listeners('welcome')).toEqual([]);
-  } finally {
-    tiny.close();
-  }
+it('ตัวอย่าง: start ฟัง welcome ไว้ก่อนต่อ แล้ว stop() เลิกฟัง', async () => {
+  tiny = await tinyServer();
+  const socket = await startStore(tiny.url);
+  await until(() => useLesson.getState().welcome !== null);
+  const welcome = useLesson.getState().welcome;
+  console.log('start ได้ welcome:', welcome);
+  console.log("ก่อน stop() listener ของ 'welcome' มี:", socket.listeners('welcome').length);
+  expect(welcome, "welcome มาทันทีตอนต่อ ต้องฟัง 'welcome' ไว้ก่อน connect()").toEqual(welcomeFor(socket.id!));
+
+  stopStore?.();
+  stopStore = undefined;
+  console.log("หลัง stop() เหลือ:", socket.listeners('welcome').length);
+  expect(socket.listeners('welcome'), 'เลิกฟัง welcome ด้วย off และฟังก์ชันตัวเดิม').toEqual([]);
+  expect(socket.listeners('whoami:reply'), 'ตอนออกจากหน้าให้ถอดตัวฟัง whoami:reply ด้วย').toEqual([]);
+  expect(socket.connected, 'stop() ควรตัดการเชื่อมต่อของหน้านี้').toBe(false);
 });
 
 exercise(1, "handleConnection ส่ง 'welcome' หา socket ที่เพิ่งต่อเข้ามาตัวเดียว", async () => {
@@ -116,6 +132,7 @@ exercise(1, "handleConnection ส่ง 'welcome' หา socket ที่เพ�
   const lateGot = collect(late, 'welcome');
   await sleep(200);
   console.log('ต่อติดแล้วค่อยฟัง (ช้าไป 200 ms) ได้ welcome:', lateGot);
+  expect(lateGot, 'ตัวฟังที่ติดทีหลังไม่ควรได้ welcome ที่ server ส่งไปแล้ว').toEqual([]);
 });
 
 exercise(2, "gateway รับ 'hello' แล้วตอบ 'hello:reply' กลับไปที่คนส่งคนเดียว", async () => {
@@ -135,24 +152,50 @@ exercise(2, "gateway รับ 'hello' แล้วตอบ 'hello:reply' ก�
 });
 
 exercise(3, "sayHello ส่ง 'hello' แล้วคืนข้อมูลของ 'hello:reply' ที่กลับมา", async () => {
-  const tiny = await tinyServer();
-  try {
-    const socket = await connectTo(tiny.url, '/lesson08');
-    opened.push(socket);
-    const result = await Promise.race([sayHello(socket, 'บ๊อบ'), sleep(1000).then(() => 'รอ 1 วินาทีแล้วยังไม่ได้อะไร')]);
-    console.log('server จิ๋วได้รับ:', JSON.stringify(tiny.received));
-    console.log('sayHello ได้:', result);
-    expect(tiny.received, "sayHello ควรส่ง event 'hello' พร้อม { name } หนึ่งครั้ง (ดูชื่อ event และว่าห่อชื่อเป็น { name } แล้ว)").toEqual([{ event: 'hello', args: [{ name: 'บ๊อบ' }] }]);
-    expect(result, "sayHello ควรคืนข้อมูลของ 'hello:reply' (ถ้ารอจนหมดเวลา ดูว่าฟังชื่อ 'hello:reply' ตรงทุกตัวอักษร และ resolve ด้วยข้อมูลที่ได้)").toEqual(replyTo({ name: 'บ๊อบ' }));
-    expect(socket.listeners('hello:reply').length, "ได้คำตอบแล้วควรเลิกฟัง 'hello:reply' (off ด้วยฟังก์ชันเดิม หรือใช้ once) ไม่อย่างนั้น listener ค้างเพิ่มทุกครั้งที่เรียก").toBe(0);
+  tiny = await tinyServer();
+  const socket = await startStore(tiny.url);
+  const { sayHello } = useLesson.getState();
+  const otherReplies = collect<HelloReply>(socket, 'hello:reply');
+  const originalListeners = [...socket.listeners('hello:reply')];
+  let listeningBeforeSend = false;
+  socket.onAnyOutgoing((event) => {
+    if (event === 'hello') {
+      listeningBeforeSend = socket.listeners('hello:reply').length === originalListeners.length + 1;
+    }
+  });
 
-    const quiet = await Promise.race([
-      sayHello(socket, 'ไม่ตอบ').then(() => 'ได้คำตอบ', () => 'reject'),
-      sleep(2600).then(() => 'ยังค้าง'),
-    ]);
-    expect(quiet, 'server เงียบควร reject ภายใน 2 วินาที อย่ารอตลอดไป').toBe('reject');
-    expect(socket.listeners('hello:reply').length, 'หมดเวลาแล้วต้องถอดตัวฟังของคำขอนี้ด้วย').toBe(0);
-  } finally {
-    tiny.close();
-  }
+  let result: unknown;
+  let settled = false;
+  void sayHello('บ๊อบ').then((reply) => { result = reply; }, (error) => { result = error; })
+    .finally(() => { settled = true; });
+  await until(() => settled, 3000);
+  console.log('server จิ๋วได้รับ:', JSON.stringify(tiny.received));
+  console.log('sayHello ได้:', result);
+  expect(tiny.received, "sayHello ควรส่ง event 'hello' พร้อม { name } หนึ่งครั้ง (ตรวจชื่อ event และรูปข้อมูล)").toEqual([{ event: 'hello', args: [{ name: 'บ๊อบ' }] }]);
+  expect(listeningBeforeSend, "ติดตัวฟัง 'hello:reply' ให้ตรงชื่อก่อน emit 'hello'").toBe(true);
+  const expected = replyTo({ name: 'บ๊อบ' });
+  expect(result, "sayHello ควรคืนข้อมูลของ 'hello:reply' (ตรวจชื่อ event และส่งข้อมูลให้ resolve)").toEqual(expected);
+  expect(useLesson.getState().reply, 'state reply ควรเป็นข้อความที่ server ตอบกลับมา').toBe(expected.text);
+  expect(otherReplies, 'ตัวฟังอื่นของ hello:reply ควรยังได้ข้อมูลตามเดิม').toEqual([expected]);
+  expect(socket.listeners('hello:reply'), 'เมื่อได้คำตอบ ให้ off เฉพาะตัวฟังที่ติดไว้ในครั้งนี้').toEqual(originalListeners);
+
+  // server เงียบ: ต้อง reject ภายในราว 2 วินาที ไม่ค้างตลอดไป
+  let quiet: 'ยังค้าง' | 'ได้คำตอบ' | 'reject' = 'ยังค้าง';
+  void sayHello('ไม่ตอบ').then(() => { quiet = 'ได้คำตอบ'; }, () => { quiet = 'reject'; });
+  const quietSettled = await until(() => quiet !== 'ยังค้าง', 3000);
+  expect(quietSettled ? quiet : 'ยังค้าง (ไม่ reject ภายใน 3 วินาที)', 'server เงียบควร reject ภายใน 2 วินาที (ตรวจ setTimeout กับ reject)').toBe('reject');
+  expect(socket.listeners('hello:reply'), 'หมดเวลาแล้วให้ off เฉพาะตัวฟังของคำขอนี้').toEqual(originalListeners);
+  expect(useLesson.getState().reply, 'เมื่อหมดเวลา หน้าเว็บควรแสดงข้อความว่าไม่มีคำตอบ').toContain('ไม่มี hello:reply ใน 2 วินาที');
+
+  // ตัดสายระหว่างรอคำตอบ: promise ต้องไม่ค้าง และตัวฟังของคำขอนี้ต้องถูกถอดออก
+  let dropped: 'ยังค้าง' | 'ได้คำตอบ' | 'reject' = 'ยังค้าง';
+  const startedWaiting = Date.now();
+  void sayHello('ไม่ตอบ').then(() => { dropped = 'ได้คำตอบ'; }, () => { dropped = 'reject'; });
+  expect(socket.listeners('hello:reply'), "ตอนรอคำตอบควรมีตัวฟัง 'hello:reply' ของคำขอนี้เพิ่มมาหนึ่งตัว").toHaveLength(originalListeners.length + 1);
+  socket.disconnect();
+  const droppedSettled = await until(() => dropped !== 'ยังค้าง', 3000);
+  console.log('ตัดสายระหว่างรอ sayHello ได้:', droppedSettled ? dropped : 'ยังค้าง', `(${Date.now() - startedWaiting} ms)`);
+  expect(droppedSettled ? dropped : 'ยังค้าง (ไม่จบภายใน 3 วินาที)', 'ตัดสายระหว่างรอคำตอบ promise ต้องไม่ค้าง: ปล่อยให้ timer 2 วินาทีพาไป reject').toBe('reject');
+  expect(socket.listeners('hello:reply'), 'จบแล้วต้อง off ตัวฟังของคำขอนี้ แม้ socket จะถูกตัดไปแล้ว').toEqual(originalListeners);
+  expect(useLesson.getState().reply, 'เมื่อตัดสายระหว่างรอ หน้าเว็บควรแสดงข้อความว่าไม่มีคำตอบ').toContain('ไม่มี hello:reply ใน 2 วินาที');
 });
