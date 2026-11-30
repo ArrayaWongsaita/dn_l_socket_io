@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client';
+import { create } from 'zustand';
 import { todo } from '../../kit/todo.ts';
 
 // บท 04: Socket.IO คืออะไร (ฝั่ง client)
@@ -34,3 +35,42 @@ export function waitForConnect(socket: Socket): Promise<string> {
   void socket;
   return Promise.resolve('');
 }
+
+// ───────────────────────────────────────────────────────────────
+// ส่วนล่างนี้ไม่ต้องแก้: zustand store ที่หน้าเว็บของบท (page.tsx) ใช้
+// ค่าที่หน้าเว็บแสดงอยู่ใน state ส่วนคำสั่งของ socket อยู่ใน action ชื่อ connect และ ask
+// connect เรียก connectLesson (ข้อ 2) กับ waitForConnect (ข้อ 3) ที่เขียนไว้ด้านบน
+// ───────────────────────────────────────────────────────────────
+
+type LessonState = {
+  socket: Socket | null;
+  id: string; // socket.id ที่ server ตั้งให้ ว่างจนกว่าจะต่อติด
+  transports: string[]; // สายที่ใช้ตามลำดับ: ['polling'] แล้วเพิ่ม 'websocket' หลัง upgrade
+  reply: string; // คำตอบล่าสุดที่ server ส่งกลับมา
+  connect: (url: string) => void;
+  ask: (event: string) => Promise<void>;
+};
+
+export const useLesson = create<LessonState>((set, get) => ({
+  socket: null,
+  id: '',
+  transports: [],
+  reply: '-',
+
+  connect: (url) => {
+    const socket = connectLesson(url);
+    set({ socket });
+    waitForConnect(socket).then((id) => set({ id }));
+    const addTransport = (name: string) =>
+      set((state) => ({ transports: [...state.transports, name] }));
+    socket.io.on('open', () => {
+      addTransport(socket.io.engine.transport.name);
+      socket.io.engine.once('upgrade', (transport) => addTransport(transport.name));
+    });
+  },
+
+  ask: async (event) => {
+    set({ reply: 'รอคำตอบ…' });
+    set({ reply: await get().socket!.emitWithAck(event) });
+  },
+}));

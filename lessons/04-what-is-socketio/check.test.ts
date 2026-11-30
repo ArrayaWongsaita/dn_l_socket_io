@@ -3,9 +3,8 @@ import { readFileSync } from 'node:fs';
 import { io, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { exercises, sleep, startLesson, waitFor } from '../../kit/check.ts';
-import { connectLesson, sayHello, waitForConnect } from './client.ts';
+import { connectLesson, sayHello, useLesson, waitForConnect } from './client.ts';
 import Lesson04Module from './server.ts';
-import { useLesson } from './store.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts', 'client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
@@ -38,7 +37,7 @@ it('ตัวอย่าง: sayHello ส่ง event hello แล้วได�
   expect(reply).toBe('สวัสดีจาก server บท 04');
 });
 
-// ตัวอย่างนี้ใช้ store ของหน้าเว็บ ซึ่งเรียก connectLesson กับ waitForConnect (ข้อ 2 และ 3) จึงรอให้ทำสองข้อนั้นก่อน
+// ตัวอย่างนี้ใช้ store ท้ายไฟล์ client.ts ซึ่งเรียก connectLesson กับ waitForConnect (ข้อ 2 และ 3) จึงรอให้ทำสองข้อนั้นก่อน
 const clientSource = readFileSync(new URL('./client.ts', import.meta.url), 'utf8');
 const answered = !/^\s*todo\(\s*[23]\s*\)/m.test(clientSource);
 
