@@ -1,51 +1,75 @@
+import { create } from 'zustand';
 import { todo } from '../../kit/todo.ts';
 
 // บท 02: WebSocket ดิบ (ฝั่ง client)
 //
-// ฝึก: new WebSocket, event open, event message, send, close
+// ฝึก: new WebSocket, event open/message/error/close, send, close
 //
-// WebSocket เริ่มจาก HTTP request หนึ่งครั้งที่ขอ "Upgrade: websocket" server ตอบ 101 Switching Protocols
-// แล้วสายนั้นก็ไม่ปิด: ทั้งสองฝั่งส่งข้อความหากันได้ตลอดเวลา ไม่ต้องถามใหม่ทุกครั้งแบบ polling ในบท 01
-// ฝั่ง client ใช้ WebSocket ที่มีมาในตัว browser (และใน Node 22 ขึ้นไป): สร้าง ฟัง event แล้ว send
+// WebSocket เริ่มจาก HTTP request หนึ่งครั้งที่ขอ "Upgrade: websocket" แล้ว server ตอบ 101
+// หลังจากนั้นสายไม่ปิด: สองฝั่งส่งข้อความหากันได้ตลอด ไม่ต้องถามใหม่ทุกครั้งแบบ polling
+// ฝั่ง client ใช้ WebSocket ที่มีในตัว browser (และใน Node 22 ขึ้นไป): สร้าง ฟัง event แล้ว send
 //
-// ตัวอย่าง: เปิดสาย แล้วรอจนต่อติด (ฟังก์ชันนี้เขียนเสร็จแล้ว ใช้เป็นแบบให้ข้อ 1-3)
-//   const socket = new WebSocket(url);
-//   socket.addEventListener('open', () => resolve(socket));
-export function openSocket(url: string): Promise<WebSocket> {
-  return new Promise((resolve, reject) => {
+// ไฟล์นี้คือ zustand store ของหน้าเว็บบท 02 (page.tsx) จบในไฟล์เดียว
+// - state: socket, readyState, messages (หน้าเว็บอ่านค่าไปแสดง)
+// - action connect: เปิดสายแล้วฟัง event ของมัน  ← ข้อ 1 เก็บข้อความที่ได้ที่นี่
+// - action send: ส่งข้อความแล้วรอคำตอบ  ← ข้อ 2
+// - action disconnect: ปิดสายแล้วรอจนปิดจริง  ← ข้อ 3
+
+type LessonState = {
+  socket: WebSocket | null;
+  readyState: number; // 0 CONNECTING, 1 OPEN, 2 CLOSING, 3 CLOSED (เริ่มที่ 3)
+  messages: string[]; // ทุกข้อความที่ server ส่งมา ใหม่สุดอยู่ท้าย
+  connect: (url: string) => void;
+  send: (text: string) => Promise<string>;
+  disconnect: (reason: string) => Promise<void>;
+};
+
+export const useLesson = create<LessonState>((set, get) => ({
+  socket: null,
+  readyState: WebSocket.CLOSED,
+  messages: [],
+
+  connect: (url) => {
+    // ส่วนนี้เขียนไว้ให้แล้ว: เปิดสาย แล้วให้ readyState ใน store ตาม event ของ socket
+    get().socket?.close(); // ต่อใหม่ = ปิดสายเดิมก่อน
     const socket = new WebSocket(url);
-    socket.addEventListener('open', () => resolve(socket));
-    socket.addEventListener('error', () => reject(new Error(`ต่อ ${url} ไม่ได้`)));
-  });
-}
+    set({ socket, readyState: socket.readyState, messages: [] });
+    socket.addEventListener('open', () => set({ readyState: socket.readyState }));
+    socket.addEventListener('error', () => set({ readyState: socket.readyState }));
+    socket.addEventListener('close', () => set({ readyState: socket.readyState }));
 
-// ข้อ 1: ฟังทุกข้อความที่ server ส่งมา แล้วเรียก onText(ข้อความ) ทุกครั้ง
-//   คืนฟังก์ชัน stop() ที่เรียกแล้วเลิกฟัง (หลังจากนั้น onText ไม่ถูกเรียกอีก)
-// แนวทาง: event ชื่อ message มาทุกครั้งที่มีข้อความ ตัวข้อความอยู่ใน event.data และเลิกฟังด้วย removeEventListener ด้วยฟังก์ชันตัวเดิม
-export function listen(socket: WebSocket, onText: (text: string) => void): () => void {
-  // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
-  todo(1);
-  void socket;
-  void onText;
-  return () => {};
-}
+    // ข้อ 1: เก็บทุกข้อความที่ server ส่งมา ต่อท้าย messages (ไม่ใช่แค่ข้อความแรก)
+    // แนวทาง: ฟัง event ชื่อ message (มาทุกครั้งที่มีข้อความ) ข้อความอยู่ใน event.data
+    //   เก็บโดยแทน messages ด้วย array ใหม่ที่ต่อของเดิม (ห้าม push ใส่ array เดิม)
+    // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
+    todo(1);
+    void socket;
+  },
 
-// ข้อ 2: ส่ง text แล้วคืนข้อความแรกที่เข้ามา อาจเป็น echo หรือ tick ที่ server ส่งเอง
-// แนวทาง: ติด listener ของ message ก่อนเรียก socket.send และฟังครั้งเดียวด้วย option once ของ addEventListener
-export function sendAndWait(socket: WebSocket, text: string): Promise<string> {
-  // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
-  todo(2);
-  void socket;
-  void text;
-  return Promise.resolve('');
-}
+  send: (text) =>
+    new Promise<string>((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve('');
 
-// ข้อ 3: ปิดสายแบบปกติ (code 1000) พร้อมบอกเหตุผล reason ให้ server รู้ แล้วรอจนปิดเสร็จจริง คืนค่าเป็น event.code
-// แนวทาง: socket.close รับ code และ reason ได้ แต่แค่ "ขอปิด" (readyState เป็น CLOSING) สายปิดเสร็จเมื่อ event close มา
-export function closeSocket(socket: WebSocket, reason: string): Promise<number> {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void socket;
-  void reason;
-  return Promise.resolve(0);
-}
+      // ข้อ 2: ส่ง text แล้วคืนข้อความแรกที่ server ตอบกลับมา (echo ของข้อความนี้)
+      // แนวทาง: ติด listener ของ message ก่อนเรียก socket.send และฟังครั้งเดียวด้วย option once
+      // 👉 ลบ todo(2) แล้วเขียนคำตอบแทน
+      todo(2);
+      socket.send(text);
+      resolve('');
+    }),
+
+  disconnect: (reason) =>
+    new Promise<void>((resolve) => {
+      const socket = get().socket;
+      if (!socket) return resolve();
+
+      // ข้อ 3: ปิดสายแบบปกติ (code 1000) พร้อมบอก reason แล้วรอจนปิดเสร็จจริง
+      // แนวทาง: socket.close รับ code กับ reason ได้ แต่แค่ "ขอปิด" (readyState 2)
+      //   สายปิดเสร็จเมื่อ event close มา และ readyState ตอนนั้นคือ 3
+      // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+      todo(3);
+      socket.close();
+      resolve();
+    }),
+}));
