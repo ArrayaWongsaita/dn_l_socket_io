@@ -1,32 +1,145 @@
-import { todo } from '../../kit/todo.ts';
-import type { Socket } from 'socket.io-client';
-import { joinRoom } from '../15-chat-rooms/client.ts';
-import type { MembersUpdate, RoomName } from './server.ts';
-
 // บท 17: สมาชิกในห้องและการกลับมา (ฝั่ง client)
+// ฝึก: ฟัง connect ทุกครั้ง ขอเข้าห้องที่เลือกซ้ำ และถอดหูฟังตัวเดิม
+// เมื่อสายหลุด server ลืมห้องของ socket แต่ store ยังจำห้องที่เลือกไว้
+// ข้อ 3 อยู่ใน start: ขอเข้าห้องที่เลือก ณ ตอนที่ต่อติดอีกครั้ง
 //
-// ฝึก: socket.on('connect') ทุกครั้งที่ต่อติด, emit 'room:join' ซ้ำหลัง reconnect, socket.off ด้วย handler ตัวเดิม
-//
-// ห้องเป็นของ socket แต่ละตัว และ server ลืมห้องของ socket ทันทีที่มันหลุด
-// หลัง reconnect เอง (บท 05) เราได้ socket id ใหม่ที่ยังไม่อยู่ห้องไหนเลย: ข้อความของห้องไม่มาอีก ทั้งที่หน้าเว็บยังบอกว่าอยู่ห้องนั้น
-// client จึงต้องขอเข้าห้องเดิมซ้ำเองทุกครั้งที่ต่อติด และ "ห้องเดิม" คือห้องที่อยู่ตอนนั้น ไม่ใช่ห้องตอนเริ่ม
-// ฟังก์ชันที่ตั้งหูฟังให้ คืนฟังก์ชัน stop ไว้ถอดหูฟังตัวเดิมออก (แบบ cleanup ของบท 06)
-//
-// ตัวอย่าง: ฟังรายชื่อสมาชิกที่ server ส่งมา แล้วคืน stop (เขียนเสร็จแล้ว ใช้เป็นแบบให้ข้อ 3)
-export function watchMembers(socket: Socket, show: (update: MembersUpdate) => void): () => void {
-  socket.on('room:members', show);
-  return () => {
-    socket.off('room:members', show);
-  };
-}
+// state: socket, connected, rooms, room, members, messages
+// start / connect: เตรียม socket กับหูฟัง แล้วเริ่มต่อ
+// loadRooms / changeRoom / send: ขอรายชื่อห้อง เปลี่ยนห้อง และส่งข้อความ
+// ตัวอย่าง: watchMembers เก็บรายชื่อของห้องที่เลือก แล้วคืนฟังก์ชันถอดหูฟัง
 
-// ข้อ 3: ทุกครั้งที่ socket ต่อติด (รวมหลัง reconnect) ให้ขอเข้าห้องที่ getRoom() บอก ณ ตอนนั้น ด้วย joinRoom
-//        ถ้า getRoom() ได้ null (ยังไม่ได้เลือกห้อง) ไม่ต้องขอ แล้วคืนฟังก์ชัน stop ที่เลิกฟังด้วย handler ตัวเดิม
-// แนวทาง: แบบ watchMembers แต่ฟัง event ที่มาทุกครั้งที่ต่อติด ถาม getRoom() ข้างใน handler และ joinRoom คืน Promise ที่อาจ reject (จับไว้)
-export function keepRoom(socket: Socket, getRoom: () => RoomName | null): () => void {
-  // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
-  todo(3);
-  void socket;
-  void getRoom;
-  return () => {};
-}
+import { io, type ManagerOptions, type Socket } from 'socket.io-client';
+import { create } from 'zustand';
+import { todo } from '../../kit/todo.ts';
+import type { ChatMessage, MembersUpdate, RoomName, SendReply } from './server.ts';
+
+type ReconnectOptions = Partial<
+  Pick<ManagerOptions, 'transports' | 'reconnectionDelay' | 'reconnectionDelayMax' | 'randomizationFactor'>
+>;
+
+type LessonState = {
+  socket: Socket | null;
+  connected: boolean;
+  rooms: RoomName[];
+  room: RoomName | null;
+  members: string[] | null;
+  messages: ChatMessage[];
+  start: (url: string, token: string, options?: ReconnectOptions) => () => void;
+  connect: () => void;
+  loadRooms: () => Promise<string | null>;
+  watchMembers: () => () => void;
+  changeRoom: (next: RoomName | null) => Promise<string | null>;
+  send: (text: string) => Promise<SendReply | null>;
+};
+
+const ACK_TIMEOUT_MS = 2000;
+const initial = {
+  socket: null,
+  connected: false,
+  rooms: [],
+  room: null,
+  members: null, // ยังไม่ได้รับรายชื่อ ส่วน [] คือได้รับรายชื่อที่ว่าง
+  messages: [],
+};
+
+export const useLesson = create<LessonState>((set, get) => ({
+  ...initial,
+
+  start: (url, token, options) => {
+    // check เท่านั้นที่ส่ง options เพื่อเลือกสายและกำหนดเวลาลองต่อใหม่
+    const socket = io(url + '/lesson17', {
+      ...options,
+      auth: { token },
+      autoConnect: false,
+      forceNew: true,
+    });
+    set({ socket });
+
+    const onConnect = () => set({ connected: true });
+    const onDisconnect = () => set({ connected: false, members: null });
+    const onMessage = (message: ChatMessage) => {
+      if (message.room === get().room) {
+        set(({ messages }) => ({ messages: [...messages.slice(-99), message] }));
+      }
+    };
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('chat:message', onMessage);
+    const stopMembers = get().watchMembers();
+
+    // ข้อ 3: ทุกครั้งที่ต่อติด ให้ขอเข้าห้องที่เลือกไว้ แล้วเตรียมฟังก์ชันถอดหูฟัง
+    // แนวทาง: ฟัง connect ทุกครั้ง อ่านห้องในหูฟัง ข้ามเมื่อยังไม่มีห้อง
+    //          รอ ack แบบมีเส้นตาย จับเมื่อหมดเวลา และถอดด้วยหูฟังตัวเดิม
+    // 👉 ลบ todo(3) แล้วเขียนคำตอบแทน
+    todo(3);
+    const stopKeepingRoom = () => {};
+
+    return () => {
+      stopKeepingRoom();
+      stopMembers();
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('chat:message', onMessage);
+      socket.close();
+      set(initial);
+    };
+  },
+
+  connect: () => {
+    get().socket?.connect();
+  },
+
+  loadRooms: async () => {
+    const socket = get().socket;
+    if (!socket?.connected) return null;
+    try {
+      const rooms: RoomName[] = await socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:list');
+      set({ rooms });
+      return null;
+    } catch {
+      return 'ขอรายชื่อห้องไม่ได้';
+    }
+  },
+
+  watchMembers: () => {
+    const socket = get().socket;
+    if (!socket) return () => {};
+    const show = ({ room, members }: MembersUpdate) => {
+      if (room === get().room) set({ members });
+    };
+    socket.on('room:members', show);
+    return () => socket.off('room:members', show);
+  },
+
+  changeRoom: async (next) => {
+    const { socket, room, members } = get();
+    if (!socket?.connected || (next === room && members !== null)) return null;
+
+    try {
+      // ส่งออกก่อนส่งเข้า แล้วรอทั้งสอง ack หลังบันทึกห้องที่เพิ่งเลือก
+      const leaving = room && room !== next
+        ? socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:leave', { room })
+        : undefined;
+      set({ room: next, members: null, messages: room === next ? get().messages : [] });
+      const joining = next
+        ? socket.timeout(ACK_TIMEOUT_MS).emitWithAck('room:join', { room: next })
+        : undefined;
+      await Promise.all([leaving, joining]);
+      return null;
+    } catch {
+      return 'เปลี่ยนห้องไม่สำเร็จ ลองอีกครั้งเมื่อเชื่อมต่อแล้ว';
+    }
+  },
+
+  send: async (text) => {
+    const { socket, room, members } = get();
+    const message = text.trim();
+    if (!socket?.connected || !room || members === null || !message) return null;
+
+    try {
+      return await socket.timeout(ACK_TIMEOUT_MS).emitWithAck('chat:send', { room, text: message });
+    } catch {
+      return { ok: false, error: 'ไม่เห็นคำตอบจาก server' };
+    }
+  },
+}));
