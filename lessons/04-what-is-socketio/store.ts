@@ -8,7 +8,7 @@ import { connectLesson, waitForConnect } from './client.ts';
 type LessonState = {
   socket: Socket | null;
   id: string; // socket.id ที่ server ตั้งให้ ว่างจนกว่าจะต่อติด
-  transport: string; // เริ่มที่ 'polling' แล้วเปลี่ยนเป็น 'websocket' หลัง upgrade
+  transports: string[]; // สายที่ใช้ตามลำดับ: ['polling'] แล้วเพิ่ม 'websocket' หลัง upgrade
   reply: string; // คำตอบล่าสุดที่ server ส่งกลับมา
   connect: (url: string) => void;
   ask: (event: string) => Promise<void>;
@@ -17,16 +17,17 @@ type LessonState = {
 export const useLesson = create<LessonState>((set, get) => ({
   socket: null,
   id: '',
-  transport: '-',
+  transports: [],
   reply: '-',
 
   connect: (url) => {
     const socket = connectLesson(url);
     set({ socket });
     waitForConnect(socket).then((id) => set({ id }));
+    const addTransport = (name: string) => set((state) => ({ transports: [...state.transports, name] }));
     socket.io.on('open', () => {
-      set({ transport: socket.io.engine.transport.name });
-      socket.io.engine.once('upgrade', (transport) => set({ transport: transport.name }));
+      addTransport(socket.io.engine.transport.name);
+      socket.io.engine.once('upgrade', (transport) => addTransport(transport.name));
     });
   },
 
