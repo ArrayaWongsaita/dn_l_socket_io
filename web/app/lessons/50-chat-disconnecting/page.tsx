@@ -1,1 +1,1 @@
-export { default } from "@lessons/49-chat-disconnecting/page";
+export { default } from "@lessons/50-chat-disconnecting/page";

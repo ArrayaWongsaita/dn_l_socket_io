@@ -1,4 +1,4 @@
-// บท 42: socket.data และ connect_error (ฝั่ง client)
+// บท 43: socket.data และ connect_error (ฝั่ง client)
 // ฝึก: on('connect_error')
 // สายที่ middleware ของ server ปฏิเสธไม่ได้ event connect แต่ได้ connect_error
 // argument ของ connect_error คือ error ที่ server สร้าง พร้อมข้อความใน error.message
@@ -24,7 +24,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
   // ตัวอย่าง: ต่อด้วย token 'wrong' แล้วอ่านข้อความจาก connect_error
   openExample: (url) =>
     new Promise((resolve) => {
-      const socket = io(`${url}/lesson42`, { auth: { token: 'wrong', name: 'x' }, reconnection: false });
+      const socket = io(`${url}/lesson43`, { auth: { token: 'wrong', name: 'x' }, reconnection: false });
       socket.on('connect_error', (error) => {
         socket.close();
         resolve(error.message);
@@ -33,7 +33,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
 
   connect: (url, token, name) => {
     get().socket?.disconnect();
-    const socket = io(`${url}/lesson42`, { auth: { token, name }, reconnection: false });
+    const socket = io(`${url}/lesson43`, { auth: { token, name }, reconnection: false });
     socket.on('connect', () => set({ connected: true }));
     // ข้อ 1: เมื่อต่อไม่ผ่าน ให้เก็บข้อความที่ server ส่งมาไว้ที่ error
     // แนวทาง: connect_error ถูกเรียกเมื่อต่อไม่ผ่าน; error.message คือข้อความที่ server ส่งมา

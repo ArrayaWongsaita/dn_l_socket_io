@@ -4,7 +4,7 @@ import { useState } from "react";
 import { API_URL } from "@/lib/config";
 import { useLesson, type Message } from "./client.ts";
 
-// บท 46: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// บท 47: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // ขอประวัติทาง REST: กดปุ่มแล้วรอ response กลับมา ไม่มี socket ทำงานเบื้องหลัง
 export default function ChatHistoryRestLesson() {
   const { history, count } = useLesson();
@@ -18,8 +18,8 @@ export default function ChatHistoryRestLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">46. ขอประวัติทาง REST</h1>
-      <p>ประวัติขอทาง HTTP ธรรมดา: GET /lesson46/rooms/ชื่อห้อง/messages?limit=จำนวน (บทนี้ไม่มี socket)</p>
+      <h1 className="text-2xl font-semibold">47. ขอประวัติทาง REST</h1>
+      <p>ประวัติขอทาง HTTP ธรรมดา: GET /lesson47/rooms/ชื่อห้อง/messages?limit=จำนวน (บทนี้ไม่มี socket)</p>
       <div className="flex flex-wrap gap-2">
         <input value={room} onChange={(event) => setRoom(event.target.value)} placeholder="ชื่อห้อง" className={input} />
         <input value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="limit" className={input} />

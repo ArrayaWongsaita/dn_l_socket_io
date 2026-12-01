@@ -1,18 +1,18 @@
-// check ของบท 49 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 49
+// check ของบท 50 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 50
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collect, connectTo, exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson49Module from './server.ts';
+import Lesson50Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const peers: Awaited<ReturnType<typeof connectTo>>[] = [];
 
 beforeEach(async () => {
-  server = await startLesson(Lesson49Module);
+  server = await startLesson(Lesson50Module);
   useLesson.getState().connect(server.url, 'a');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson49 ด้วยชื่อ a').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson50 ด้วยชื่อ a').toBe(true);
   }, { timeout: 4000 });
 });
 
@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 it('ตัวอย่าง: handleDisconnect มาหลังห้องถูกเก็บกวาดแล้ว', async () => {
-  const b = await connectTo(server.url, '/lesson49', undefined, { name: 'b' });
+  const b = await connectTo(server.url, '/lesson50', undefined, { name: 'b' });
   peers.push(b);
   await b.timeout(4000).emitWithAck('room:join', 'general');
 
@@ -42,9 +42,9 @@ it('ตัวอย่าง: handleDisconnect มาหลังห้องถ
 
 exercise(1, 'บอกทุกห้องว่าใครหลุด', async () => {
   const a = useLesson.getState().socket!;
-  const b = await connectTo(server.url, '/lesson49', undefined, { name: 'b' });
-  const c = await connectTo(server.url, '/lesson49', undefined, { name: 'c' });
-  const d = await connectTo(server.url, '/lesson49', undefined, { name: 'd' });
+  const b = await connectTo(server.url, '/lesson50', undefined, { name: 'b' });
+  const c = await connectTo(server.url, '/lesson50', undefined, { name: 'c' });
+  const d = await connectTo(server.url, '/lesson50', undefined, { name: 'd' });
   peers.push(b, c, d);
 
   const acks = await Promise.all([

@@ -1,9 +1,9 @@
-// check ของบท 45 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 46 (ไม่ต้องแก้ไฟล์นี้)
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson45Module from './server.ts';
+import Lesson46Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 const RUN = `${process.pid}-${Date.now()}`;
@@ -13,7 +13,7 @@ let server: Awaited<ReturnType<typeof startLesson>>;
 let prisma: PrismaService;
 
 beforeAll(async () => {
-  server = await startLesson(Lesson45Module);
+  server = await startLesson(Lesson46Module);
   prisma = server.app.get(PrismaService);
 });
 
@@ -21,7 +21,7 @@ beforeEach(async () => {
   await prisma.message.deleteMany({ where: { OR: [{ user: { name: sender } }, { room: { name: room } }] } });
   useLesson.getState().connect(server.url, sender);
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson45 ด้วยชื่อผู้ส่ง').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson46 ด้วยชื่อผู้ส่ง').toBe(true);
   }, { timeout: 4000 });
 });
 

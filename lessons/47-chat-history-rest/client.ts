@@ -11,12 +11,12 @@ type LessonState = {
 
 export const useLesson = create<LessonState>()(() => ({
   history: async (url, room, limit) => {
-    const response = await fetch(`${url}/lesson46/rooms/${room}/messages?limit=${limit}`);
+    const response = await fetch(`${url}/lesson47/rooms/${room}/messages?limit=${limit}`);
     return response.json() as Promise<Message[]>;
   },
 
   count: async (url, room) => {
-    const response = await fetch(`${url}/lesson46/rooms/${room}/count`);
+    const response = await fetch(`${url}/lesson47/rooms/${room}/count`);
     return response.json() as Promise<number>;
   },
 }));

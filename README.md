@@ -6,7 +6,7 @@
 ## สิ่งที่ต้องมี
 
 - แนะนำ Node.js สาย 22 (ตั้งแต่ 22.12) และ pnpm 12 ตรวจด้วย `node -v` และ `pnpm -v` ก่อนติดตั้ง
-- PostgreSQL ที่ติดตั้งในเครื่อง (ใช้แค่ตั้งแต่บท 45) เช่น Postgres.app, Homebrew หรือตัวติดตั้งจาก postgresql.org
+- PostgreSQL ที่ติดตั้งในเครื่อง (ใช้แค่ตั้งแต่บท 46) เช่น Postgres.app, Homebrew หรือตัวติดตั้งจาก postgresql.org
 
 ## เริ่มต้น
 
@@ -118,23 +118,24 @@ git stash pop
 |  | 35 | `35-broadcast` | client.broadcast.emit |
 |  | 36 | `36-join-leave` | client.join, client.leave |
 |  | 37 | `37-to-room` | server.to(room).emit |
-|  | 38 | `38-namespace-option` | namespace option ของ gateway |
-|  | 39 | `39-multi-namespace` | io(url/ns), ที่อยู่ของแต่ละช่อง |
-| 5. แชทจริง | 40 | `40-auth-option` | io auth option, socket.handshake.auth |
-|  | 41 | `41-server-use` | server.use, next(error) |
-|  | 42 | `42-socket-data` | socket.data, on('connect_error') |
-|  | 43 | `43-room-join` | room:join, ack ของห้อง |
-|  | 44 | `44-chat-send` | chat:send, to(room).emit |
-|  | 45 | `45-chat-save` | prisma.message.create |
-|  | 46 | `46-chat-history-rest` | @Get, @Param, @Query, prisma.message.findMany |
-|  | 47 | `47-chat-history-page` | fetch ประวัติ แล้วรวมกับ chat:message |
-|  | 48 | `48-chat-members` | fetchSockets, server.in |
-|  | 49 | `49-chat-disconnecting` | disconnecting, socket.rooms |
-|  | 50 | `50-chat-rejoin` | rejoin เมื่อ connect อีกครั้ง |
+|  | 38 | `38-emit-to-socket` | server.to(socketId).emit |
+|  | 39 | `39-namespace-option` | namespace option ของ gateway |
+|  | 40 | `40-multi-namespace` | io(url/ns), ที่อยู่ของแต่ละช่อง |
+| 5. แชทจริง | 41 | `41-auth-option` | io auth option, socket.handshake.auth |
+|  | 42 | `42-server-use` | server.use, next(error) |
+|  | 43 | `43-socket-data` | socket.data, on('connect_error') |
+|  | 44 | `44-room-join` | room:join, ack ของห้อง |
+|  | 45 | `45-chat-send` | chat:send, to(room).emit |
+|  | 46 | `46-chat-save` | prisma.message.create |
+|  | 47 | `47-chat-history-rest` | @Get, @Param, @Query, prisma.message.findMany |
+|  | 48 | `48-chat-history-page` | fetch ประวัติ แล้วรวมกับ chat:message |
+|  | 49 | `49-chat-members` | fetchSockets, server.in |
+|  | 50 | `50-chat-disconnecting` | disconnecting, socket.rooms |
+|  | 51 | `51-chat-rejoin` | rejoin เมื่อ connect อีกครั้ง |
 
 สรุปคำสั่งทั้งหมดในหน้าเดียว: [docs/cheatsheet.md](docs/cheatsheet.md)
 
-## ก่อนบท 45: ฐานข้อมูล
+## ก่อนบท 46: ฐานข้อมูล
 
 เปิด Postgres ในเครื่อง แล้วแก้ `DATABASE_URL` ใน `.env` ให้เป็น user และรหัสผ่านของเครื่องคุณ (ฐานข้อมูล `socket_io_basic` ไม่ต้องสร้างเอง)
 

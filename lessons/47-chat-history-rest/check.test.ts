@@ -1,9 +1,9 @@
-// check ของบท 46 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 46
+// check ของบท 47 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 47
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson46Module from './server.ts';
+import Lesson47Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 const RUN = `${process.pid}-${Date.now()}`;
@@ -15,7 +15,7 @@ let prisma: PrismaService;
 let ids: number[] = [];
 
 beforeAll(async () => {
-  server = await startLesson(Lesson46Module);
+  server = await startLesson(Lesson47Module);
   prisma = server.app.get(PrismaService);
 });
 
@@ -54,7 +54,7 @@ exercise(1, 'คืน 2 ข้อความล่าสุดของห้�
 
   expect(
     Array.isArray(messages),
-    '\n→ ควรได้รายการข้อความจาก GET /lesson46/rooms/<ห้อง>/messages: ถ้าได้ error ให้ดูว่า findMany เขียนถูก',
+    '\n→ ควรได้รายการข้อความจาก GET /lesson47/rooms/<ห้อง>/messages: ถ้าได้ error ให้ดูว่า findMany เขียนถูก',
   ).toBe(true);
   expect(
     messages.length,

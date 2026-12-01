@@ -1,14 +1,14 @@
-// check ของบท 40 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 41 (ไม่ต้องแก้ไฟล์นี้)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson40Module from './server.ts';
+import Lesson41Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 
 beforeEach(async () => {
-  server = await startLesson(Lesson40Module);
+  server = await startLesson(Lesson41Module);
 });
 
 afterEach(async () => {
@@ -20,7 +20,7 @@ afterEach(async () => {
 it('ตัวอย่าง: ส่งชื่อ x ไปกับ handshake แล้ว whoami ตอบ x', async () => {
   useLesson.setState({ socket: useLesson.getState().openExample(server.url) });
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ socket ตัวอย่างควรต่อเข้า /lesson40').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ socket ตัวอย่างควรต่อเข้า /lesson41').toBe(true);
   }, { timeout: 4000 });
 
   const who = await useLesson.getState().ask().catch(() => undefined);
@@ -31,7 +31,7 @@ it('ตัวอย่าง: ส่งชื่อ x ไปกับ handshake 
 exercise(1, 'ส่งชื่อ dao ไปกับ handshake', async () => {
   useLesson.getState().connect(server.url, 'dao');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson40: ตรวจชื่อ namespace ให้ตรง และ option auth ต้องเป็น object { name }').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson41: ตรวจชื่อ namespace ให้ตรง และ option auth ต้องเป็น object { name }').toBe(true);
   }, { timeout: 4000 });
 
   const who = await useLesson.getState().ask().catch(() => undefined);

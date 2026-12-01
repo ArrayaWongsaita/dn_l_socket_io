@@ -26,7 +26,7 @@ export default function SocketDataLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">42. socket.data และ connect_error</h1>
+      <h1 className="text-2xl font-semibold">43. socket.data และ connect_error</h1>
       <p>middleware เก็บชื่อไว้ใน socket.data และบอกเหตุผลที่ปฏิเสธผ่าน connect_error</p>
       <div className="flex flex-wrap gap-2">
         <input

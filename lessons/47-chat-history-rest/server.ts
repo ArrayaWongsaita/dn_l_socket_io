@@ -1,15 +1,15 @@
-// บท 46: ขอประวัติทาง REST (ฝั่ง server)
+// บท 47: ขอประวัติทาง REST (ฝั่ง server)
 // ฝึก: prisma.message.findMany
-// ให้มาแล้ว: @Get @Param @Query (REST ของ NestJS ที่รู้อยู่แล้ว) และ prisma.message.create (บท 45)
-// ประวัติขอทาง HTTP ธรรมดา: GET /lesson46/rooms/<ชื่อห้อง>/messages?limit=<จำนวน>
+// ให้มาแล้ว: @Get @Param @Query (REST ของ NestJS ที่รู้อยู่แล้ว) และ prisma.message.create (บท 46)
+// ประวัติขอทาง HTTP ธรรมดา: GET /lesson47/rooms/<ชื่อห้อง>/messages?limit=<จำนวน>
 // findMany อ่านหลายแถวจากตาราง Message พร้อม where (ห้องไหน) orderBy (เรียงอย่างไร) และ take (กี่แถว)
-// ตัวอย่าง: GET /lesson46/rooms/:room/count นับข้อความในห้อง
+// ตัวอย่าง: GET /lesson47/rooms/:room/count นับข้อความในห้อง
 
 import { Controller, Get, Module, Param, Query } from '@nestjs/common';
 import { PrismaModule } from '../../api/prisma-service/prisma.module.ts';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 
-@Controller('lesson46')
+@Controller('lesson47')
 export class RoomsController {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -32,4 +32,4 @@ export class RoomsController {
 }
 
 @Module({ imports: [PrismaModule], controllers: [RoomsController] })
-export default class Lesson46Module {}
+export default class Lesson47Module {}

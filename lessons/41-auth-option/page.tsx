@@ -23,7 +23,7 @@ export default function AuthOptionLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">40. ส่งชื่อไปกับ handshake</h1>
+      <h1 className="text-2xl font-semibold">41. ส่งชื่อไปกับ handshake</h1>
       <p>ชื่อที่ส่งไปกับ handshake ถึง server ก่อน event แรก</p>
       <div className="flex flex-wrap gap-2">
         <input

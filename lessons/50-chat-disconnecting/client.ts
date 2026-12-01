@@ -1,4 +1,4 @@
-// ให้มาแล้ว: store, emitWithAck (บท 20–29), auth option (บท 40) และ room:join (บท 43)
+// ให้มาแล้ว: store, emitWithAck (บท 20–29), auth option (บท 41) และ room:join (บท 44)
 
 import { io, type Socket } from 'socket.io-client';
 import { create } from 'zustand';
@@ -18,7 +18,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
 
   connect: (url, name) => {
     get().socket?.disconnect();
-    const socket = io(`${url}/lesson49`, { auth: { name }, reconnection: false });
+    const socket = io(`${url}/lesson50`, { auth: { name }, reconnection: false });
     socket.on('chat:left', (who: string) => set((state) => ({ left: [...state.left, who] })));
     set({ socket, me: name, left: [] });
   },

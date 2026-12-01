@@ -1,6 +1,6 @@
-// บท 45: บันทึกข้อความลงฐานข้อมูล (ฝั่ง server)
+// บท 46: บันทึกข้อความลงฐานข้อมูล (ฝั่ง server)
 // ฝึก: prisma.message.create
-// ให้มาแล้ว: chat:send กับ to(room).emit (บท 44) และ PrismaService (บทนี้ให้มา)
+// ให้มาแล้ว: chat:send กับ to(room).emit (บท 45) และ PrismaService (บทนี้ให้มา)
 // chat:send บันทึกข้อความลงตาราง Message ก่อน แล้วจึงส่ง chat:message ให้ทุกคนในห้อง
 // ตาราง Message เก็บ text พร้อม user (ชื่อผู้ส่ง) และ room (ชื่อห้อง)
 // ตัวอย่าง: chat:count นับข้อความในห้องจากฐานข้อมูล
@@ -11,7 +11,7 @@ import type { Namespace, Socket } from 'socket.io';
 import { PrismaModule } from '../../api/prisma-service/prisma.module.ts';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 
-@WebSocketGateway({ namespace: 'lesson45', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson46', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class ChatGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Namespace;
 
@@ -50,4 +50,4 @@ class ChatGateway implements OnGatewayConnection {
 }
 
 @Module({ imports: [PrismaModule], providers: [ChatGateway] })
-export default class Lesson45Module {}
+export default class Lesson46Module {}

@@ -29,8 +29,8 @@ export default function NamespaceOptionLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">38. แยกช่องด้วย namespace</h1>
-      <p>ช่อง news: <code>/lesson38</code> · ช่อง sports: <code>/lesson38/sports</code></p>
+      <h1 className="text-2xl font-semibold">39. แยกช่องด้วย namespace</h1>
+      <p>ช่อง news: <code>/lesson39</code> · ช่อง sports: <code>/lesson39/sports</code></p>
       <div className="flex flex-wrap gap-2">
         {(["news", "sports"] as Channel[]).map((name) => (
           <button key={name} type="button" className={button} onClick={() => pick(name)}>

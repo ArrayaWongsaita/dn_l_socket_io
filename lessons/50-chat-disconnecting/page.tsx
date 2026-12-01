@@ -6,7 +6,7 @@ import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { useLesson } from "./client.ts";
 
-// บท 49: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// บท 50: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // เปิดสองแท็บด้วยชื่อคนละชื่อ เข้าห้องเดียวกัน แล้วกดตัดสายแท็บหนึ่ง: อีกแท็บเห็น chat:left
 export default function ChatDisconnectingLesson() {
   const socket = useLesson((state) => state.socket);
@@ -35,7 +35,7 @@ export default function ChatDisconnectingLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">49. รู้ห้องก่อนสายหลุด</h1>
+      <h1 className="text-2xl font-semibold">50. รู้ห้องก่อนสายหลุด</h1>
       <p>เปิดสองแท็บด้วยชื่อคนละชื่อ เข้าห้องเดียวกัน แล้วกดตัดสายแท็บหนึ่ง: อีกแท็บจะได้ chat:left</p>
       <div className="flex flex-wrap gap-2">
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อเล่น" className={input} />

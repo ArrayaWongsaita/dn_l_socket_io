@@ -1,14 +1,14 @@
-// check ของบท 41 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 42 (ไม่ต้องแก้ไฟล์นี้)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson41Module from './server.ts';
+import Lesson42Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 
 beforeEach(async () => {
-  server = await startLesson(Lesson41Module);
+  server = await startLesson(Lesson42Module);
 });
 
 afterEach(async () => {
@@ -22,7 +22,7 @@ it('ตัวอย่าง: ต่อด้วย token secret ผ่านด
   const log = vi.spyOn(console, 'log');
   useLesson.getState().connect(server.url, 'secret');
   await vi.waitFor(() => {
-    expect(useLesson.getState().connected, '\n→ ตัวอย่างควรต่อเข้า /lesson41 ด้วย token secret ได้').toBe(true);
+    expect(useLesson.getState().connected, '\n→ ตัวอย่างควรต่อเข้า /lesson42 ด้วย token secret ได้').toBe(true);
   }, { timeout: 4000 });
 
   expect(log, '\n→ middleware ตัวอย่างควรพิมพ์ ด่านแรกผ่าน: true').toHaveBeenCalledWith('ด่านแรกผ่าน:', true);

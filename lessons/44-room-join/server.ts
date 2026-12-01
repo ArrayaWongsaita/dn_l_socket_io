@@ -1,6 +1,6 @@
-// บท 43: เข้าห้องแชทพร้อม ack (ฝั่ง server)
+// บท 44: เข้าห้องแชทพร้อม ack (ฝั่ง server)
 // ฝึก: room:join, ack ของห้อง
-// ให้มาแล้ว: middleware อ่านชื่อจาก handshake.auth เก็บใน socket.data (บท 42)
+// ให้มาแล้ว: middleware อ่านชื่อจาก handshake.auth เก็บใน socket.data (บท 43)
 // join เพิ่ม socket เข้าห้อง (บท 36); ค่าที่ handler return คือ ack ของ client (บท 27)
 // room:list ตอบรายการห้องของผู้ส่ง event
 
@@ -8,7 +8,7 @@ import { Module } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, type OnGatewayInit } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 
-@WebSocketGateway({ namespace: 'lesson43', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson44', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class ChatGateway implements OnGatewayInit {
   afterInit(server: Server): void {
     server.use((socket, next) => {
@@ -33,4 +33,4 @@ class ChatGateway implements OnGatewayInit {
 }
 
 @Module({ providers: [ChatGateway] })
-export default class Lesson43Module {}
+export default class Lesson44Module {}

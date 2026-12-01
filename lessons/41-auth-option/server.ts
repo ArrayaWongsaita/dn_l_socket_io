@@ -1,4 +1,4 @@
-// บท 40: ส่งชื่อไปกับ handshake (ฝั่ง server)
+// บท 41: ส่งชื่อไปกับ handshake (ฝั่ง server)
 // ให้มาแล้ว: อ่านชื่อที่ client ส่งมากับ handshake ที่ client.handshake.auth
 // handleConnection เก็บชื่อของแต่ละสายไว้ใน names ตาม id ของสาย
 // whoami ตอบชื่อที่เก็บไว้ของสายที่ถาม; สายที่ไม่ได้ส่งชื่อมาตอบ '(ไม่มีชื่อ)'
@@ -7,8 +7,8 @@ import { Module } from '@nestjs/common';
 import { ConnectedSocket, SubscribeMessage, WebSocketGateway, type OnGatewayConnection } from '@nestjs/websockets';
 import type { Socket } from 'socket.io';
 
-@WebSocketGateway({ namespace: 'lesson40', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
-class Lesson40Gateway implements OnGatewayConnection {
+@WebSocketGateway({ namespace: 'lesson41', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+class Lesson41Gateway implements OnGatewayConnection {
   names = new Map<string, string>();
 
   handleConnection(client: Socket): void {
@@ -21,5 +21,5 @@ class Lesson40Gateway implements OnGatewayConnection {
   }
 }
 
-@Module({ providers: [Lesson40Gateway] })
-export default class Lesson40Module {}
+@Module({ providers: [Lesson41Gateway] })
+export default class Lesson41Module {}

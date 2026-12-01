@@ -1,18 +1,18 @@
-// check ของบท 48 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 48
+// check ของบท 49 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 49
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { connectTo, exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson48Module from './server.ts';
+import Lesson49Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const peers: Awaited<ReturnType<typeof connectTo>>[] = [];
 
 beforeEach(async () => {
-  server = await startLesson(Lesson48Module);
+  server = await startLesson(Lesson49Module);
   useLesson.getState().connect(server.url, 'a');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson48 ด้วยชื่อ a').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson49 ด้วยชื่อ a').toBe(true);
   }, { timeout: 4000 });
 });
 
@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 it('ตัวอย่าง: room:count นับ socket ทุกตัวที่ต่ออยู่', async () => {
-  const b = await connectTo(server.url, '/lesson48', undefined, { name: 'b' });
+  const b = await connectTo(server.url, '/lesson49', undefined, { name: 'b' });
   peers.push(b);
 
   const total = await useLesson.getState().count().catch(() => undefined);
@@ -37,8 +37,8 @@ it('ตัวอย่าง: room:count นับ socket ทุกตัวท�
 
 exercise(1, 'บอกชื่อทุกคนในห้อง', async () => {
   const a = useLesson.getState();
-  const b = await connectTo(server.url, '/lesson48', undefined, { name: 'b' });
-  const c = await connectTo(server.url, '/lesson48', undefined, { name: 'c' });
+  const b = await connectTo(server.url, '/lesson49', undefined, { name: 'b' });
+  const c = await connectTo(server.url, '/lesson49', undefined, { name: 'c' });
   peers.push(b, c);
 
   const acks = await Promise.all([

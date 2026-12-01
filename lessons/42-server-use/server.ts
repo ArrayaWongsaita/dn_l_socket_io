@@ -1,4 +1,4 @@
-// บท 41: ด่านตรวจตอนต่อ: server.use (ฝั่ง server)
+// บท 42: ด่านตรวจตอนต่อ: server.use (ฝั่ง server)
 // ฝึก: server.use, next(error)
 // server.use ลงทะเบียน middleware ที่รันก่อนสายจะต่อเสร็จ
 // เรียก next() เพื่อให้ผ่าน หรือ next(new Error(...)) เพื่อไม่ให้ผ่าน
@@ -9,8 +9,8 @@ import { Module } from '@nestjs/common';
 import { WebSocketGateway, type OnGatewayInit } from '@nestjs/websockets';
 import type { Server } from 'socket.io';
 
-@WebSocketGateway({ namespace: 'lesson41', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
-class Lesson41Gateway implements OnGatewayInit {
+@WebSocketGateway({ namespace: 'lesson42', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+class Lesson42Gateway implements OnGatewayInit {
   afterInit(server: Server): void {
     // ตัวอย่าง: middleware ที่พิมพ์ว่า id ของสายมีค่า แล้วผ่านเสมอ
     server.use((socket, next) => {
@@ -27,5 +27,5 @@ class Lesson41Gateway implements OnGatewayInit {
   }
 }
 
-@Module({ providers: [Lesson41Gateway] })
-export default class Lesson41Module {}
+@Module({ providers: [Lesson42Gateway] })
+export default class Lesson42Module {}

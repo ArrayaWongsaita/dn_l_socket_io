@@ -32,8 +32,8 @@ export default function MultiNamespaceLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">39. ต่อหลายช่องในสายเดียว</h1>
-      <p>ช่อง news: <code>/lesson39</code> · ช่อง sports: <code>/lesson39/sports</code></p>
+      <h1 className="text-2xl font-semibold">40. ต่อหลายช่องในสายเดียว</h1>
+      <p>ช่อง news: <code>/lesson40</code> · ช่อง sports: <code>/lesson40/sports</code></p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={button} disabled={!news} onClick={() => ask("news")}>
           ถาม who ที่ news

@@ -1,6 +1,6 @@
-// บท 44: ส่งข้อความเข้าห้อง (ฝั่ง server)
+// บท 45: ส่งข้อความเข้าห้อง (ฝั่ง server)
 // ฝึก: chat:send, to(room).emit
-// ให้มาแล้ว: room:join (บท 43) และชื่อผู้ส่งจาก handshake.auth (บท 42)
+// ให้มาแล้ว: room:join (บท 44) และชื่อผู้ส่งจาก handshake.auth (บท 43)
 // handleConnection เก็บชื่อที่ client ส่งมาไว้ใน socket.data.name
 // chat:send รับ { room, text } แล้วส่ง chat:message ให้ทุกคนในห้อง
 // ตัวอย่าง: who ตอบชื่อที่เก็บไว้ใน socket.data.name
@@ -9,7 +9,7 @@ import { Module } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSocketServer, type OnGatewayConnection } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
 
-@WebSocketGateway({ namespace: 'lesson44', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson45', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class ChatGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Namespace;
 
@@ -38,4 +38,4 @@ class ChatGateway implements OnGatewayConnection {
 }
 
 @Module({ providers: [ChatGateway] })
-export default class Lesson44Module {}
+export default class Lesson45Module {}

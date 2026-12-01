@@ -1,1 +1,1 @@
-export { default } from "@lessons/38-namespace-option/page";
+export { default } from "@lessons/39-namespace-option/page";

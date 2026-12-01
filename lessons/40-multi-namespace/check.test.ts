@@ -1,14 +1,14 @@
-// check ของบท 39 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 40 (ไม่ต้องแก้ไฟล์นี้)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson39Module from './server.ts';
+import Lesson40Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 
 beforeEach(async () => {
-  server = await startLesson(Lesson39Module);
+  server = await startLesson(Lesson40Module);
 });
 
 afterEach(async () => {
@@ -21,11 +21,11 @@ afterEach(async () => {
 it('ตัวอย่าง: ช่อง news ตอบ who ว่า news', async () => {
   useLesson.getState().connectBoth(server.url);
   await vi.waitFor(() => {
-    expect(useLesson.getState().news?.connected, '\n→ client ควรต่อเข้า namespace /lesson39').toBe(true);
+    expect(useLesson.getState().news?.connected, '\n→ client ควรต่อเข้า namespace /lesson40').toBe(true);
   }, { timeout: 4000 });
 
   const who = await useLesson.getState().who('news').catch(() => undefined);
-  expect(who, '\n→ event who ที่ช่อง /lesson39 ควรได้คำตอบ news').toBe('news');
+  expect(who, '\n→ event who ที่ช่อง /lesson40 ควรได้คำตอบ news').toBe('news');
   console.log('who ที่ news ได้:', who);
 });
 
@@ -37,15 +37,15 @@ exercise(1, 'ช่อง sports ใช้สายเดียวกับ news
 
   await vi.waitFor(() => {
     expect(news?.connected, '\n→ ช่อง news ยังไม่ต่อติด').toBe(true);
-    expect(sports?.connected, '\n→ ช่อง sports ยังไม่ต่อติด: ที่อยู่ต้องเป็น url เดิมต่อท้ายด้วย /lesson39/sports').toBe(true);
+    expect(sports?.connected, '\n→ ช่อง sports ยังไม่ต่อติด: ที่อยู่ต้องเป็น url เดิมต่อท้ายด้วย /lesson40/sports').toBe(true);
   }, { timeout: 4000 }).catch(() => {
-    throw new Error('\n→ ช่อง sports ไม่ต่อติด: ตรวจที่อยู่ของ socket ตัวที่สองว่าลงท้ายด้วย /lesson39/sports');
+    throw new Error('\n→ ช่อง sports ไม่ต่อติด: ตรวจที่อยู่ของ socket ตัวที่สองว่าลงท้ายด้วย /lesson40/sports');
   });
 
   const who = await useLesson.getState().who('sports').catch(() => undefined);
   expect(
     who,
-    '\n→ event who ที่ช่อง /lesson39/sports ควรได้คำตอบ sports: ตรวจที่อยู่ของ socket ตัวที่สองว่าเป็น /lesson39/sports ไม่ใช่ /lesson39',
+    '\n→ event who ที่ช่อง /lesson40/sports ควรได้คำตอบ sports: ตรวจที่อยู่ของ socket ตัวที่สองว่าเป็น /lesson40/sports ไม่ใช่ /lesson40',
   ).toBe('sports');
   console.log('who ที่ sports ได้:', who);
 

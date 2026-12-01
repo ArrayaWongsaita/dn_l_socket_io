@@ -1,1 +1,1 @@
-export { default } from "@lessons/42-socket-data/page";
+export { default } from "@lessons/43-socket-data/page";

@@ -1,18 +1,18 @@
-// check ของบท 50 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 50
+// check ของบท 51 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 51
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collect, connectTo, exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson50Module from './server.ts';
+import Lesson51Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const peers: Awaited<ReturnType<typeof connectTo>>[] = [];
 
 beforeEach(async () => {
-  server = await startLesson(Lesson50Module);
+  server = await startLesson(Lesson51Module);
   useLesson.getState().connect(server.url, 'a');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า /lesson50 ด้วยชื่อ a: ตรวจชื่อ namespace ใน server กับ client ให้ตรงกัน').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า /lesson51 ด้วยชื่อ a: ตรวจชื่อ namespace ใน server กับ client ให้ตรงกัน').toBe(true);
   }, { timeout: 4000 });
 });
 
@@ -47,7 +47,7 @@ exercise(1, 'กลับเข้าห้องเดิมหลังต่�
     expect(rooms, '\n→ หลังต่อใหม่ A ควรกลับเข้าห้อง general: ฟัง event connect ด้วย on (ไม่ใช่ once) แล้ว emit room:join ด้วยห้องเดิม').toContain('general');
   }, { timeout: 4000 });
 
-  const b = await connectTo(server.url, '/lesson50', undefined, { name: 'b' });
+  const b = await connectTo(server.url, '/lesson51', undefined, { name: 'b' });
   peers.push(b);
   b.emit('chat:send', { room: 'general', text: 'ยังอยู่ไหม' });
   await vi.waitFor(() => {

@@ -34,7 +34,7 @@ export default function ChatSaveLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">45. บันทึกข้อความลงฐานข้อมูล</h1>
+      <h1 className="text-2xl font-semibold">46. บันทึกข้อความลงฐานข้อมูล</h1>
       <p>chat:send บันทึกข้อความลงตาราง Message ก่อนส่ง chat:message ให้คนในห้อง (เปิดสองแท็บด้วยชื่อคนละชื่อ)</p>
       <div className="flex flex-wrap gap-2">
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อเล่น" className={input} />

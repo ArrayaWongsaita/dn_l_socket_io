@@ -2,7 +2,7 @@
 import { Module } from '@nestjs/common';
 import { SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 
-@WebSocketGateway({ namespace: 'lesson39', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson40', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class NewsGateway {
   @SubscribeMessage('who')
   onWho() {
@@ -10,7 +10,7 @@ class NewsGateway {
   }
 }
 
-@WebSocketGateway({ namespace: 'lesson39/sports', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson40/sports', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class SportsGateway {
   @SubscribeMessage('who')
   onWho() {
@@ -19,4 +19,4 @@ class SportsGateway {
 }
 
 @Module({ providers: [NewsGateway, SportsGateway] })
-export default class Lesson39Module {}
+export default class Lesson40Module {}

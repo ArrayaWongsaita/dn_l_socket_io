@@ -1,6 +1,6 @@
-// บท 50: กลับมาเข้าห้องเดิมหลัง reconnect (ฝั่ง client)
+// บท 51: กลับมาเข้าห้องเดิมหลัง reconnect (ฝั่ง client)
 // ฝึก: rejoin เมื่อ connect อีกครั้ง
-// ให้มาแล้ว: store (บท 20), emit (บท 23), socket.on (บท 26), room:join (บท 43)
+// ให้มาแล้ว: store (บท 20), emit (บท 23), socket.on (บท 26), room:join (บท 44)
 // event connect มาทุกครั้งที่ต่อติด รวมครั้งที่ต่อใหม่หลังสายหลุด
 // หลัง reconnect socket ไม่ได้อยู่ห้องเดิม ต้องเข้าห้องเองอีกรอบ
 // ตัวอย่าง: join เข้าห้องด้วย room:join แล้วจำห้องไว้ใน room
@@ -25,7 +25,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
 
   connect: (url, name) => {
     get().socket?.disconnect();
-    const socket = io(`${url}/lesson50`, { auth: { name }, reconnectionDelay: 50 });
+    const socket = io(`${url}/lesson51`, { auth: { name }, reconnectionDelay: 50 });
     set({ socket, me: name, room: '' });
     // ข้อ 1: ทุกครั้งที่ต่อติด (รวมหลัง reconnect) ให้เข้าห้อง room เดิมอีกครั้ง ถ้าเคยเข้าห้องไว้
     // แนวทาง: event connect มาทุกครั้งที่ต่อติด รวมครั้งที่ต่อใหม่ ลองฟังด้วย on แล้วเข้าห้องเดิมอีกรอบ
