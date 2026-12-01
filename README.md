@@ -110,8 +110,8 @@ git stash pop
 |  | 27 | `27-ack-return` | return เป็นคำตอบของคำถามนั้น |
 |  | 28 | `28-emit-with-ack` | emitWithAck |
 |  | 29 | `29-ack-timeout` | socket.timeout(ms), ackTimeout |
-|  | 30 | `30-dto` | class-validator decorators |
-|  | 31 | `31-validation-pipe` | @UsePipes(ValidationPipe) |
+|  | 30 | `30-dto` | z.object (zod schema) |
+|  | 31 | `31-validation-pipe` | @UsePipes(StandardSchemaValidationPipe) |
 |  | 32 | `32-ws-exception` | WsException |
 |  | 33 | `33-ack-or-error` | emitWithAck catch, event exception |
 | 4. ส่งหาหลายคน | 34 | `34-server-emit` | @WebSocketServer, server.emit |

@@ -49,8 +49,8 @@
 | `handleConnection(client)` / `handleDisconnect(client)` | รู้ว่าใครเข้าและใครออก | 15, 16 |
 | `client.disconnect()` | ตัดสายของแท็บนั้นจาก server | 18 |
 | `@MessageBody()` | ดึงข้อมูลที่ client ส่งมา | 24 |
-| `class Dto { @IsNumber() a!: number }` | กฎของข้อมูลเขียนเป็นคลาส | 30 |
-| `@UsePipes(new ValidationPipe())` | ด่านตรวจข้อมูลของ gateway | 31 |
+| `z.object({ a: z.number() })` | กฎของข้อมูลเขียนเป็น schema ด้วย zod | 30 |
+| `@UsePipes(new StandardSchemaValidationPipe())` | ด่านตรวจข้อมูลของ gateway (อ่าน schema จาก `@MessageBody({ schema })`) | 31 |
 | `throw new WsException('ข้อความ')` | บอก client ว่าผิดกฎอะไร | 32 |
 | `@WebSocketServer() server` | เข้าถึงทุกสายใน namespace | 34 |
 | `client.join(room)` / `client.leave(room)` | เข้าและออกห้อง | 36 |
