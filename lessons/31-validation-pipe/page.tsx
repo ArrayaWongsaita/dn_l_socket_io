@@ -8,7 +8,7 @@ export default function ValidationPipeLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">31. ValidationPipe: ด่านตรวจของ gateway</h1>
+      <h1 className="text-2xl font-semibold">31. StandardSchemaValidationPipe: ด่านตรวจของ gateway</h1>
       <p>บทนี้ฝึกฝั่ง server: รัน <code>pnpm chapter 31</code></p>
       <p><code>{API_URL}{namespace}</code></p>
     </div>
