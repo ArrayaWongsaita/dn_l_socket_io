@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { chapters } from "@/lib/chapters";
 import { useCurrentUser } from "@/lib/current-user";
 
-// แถบด้านบน: ลิงก์หนึ่งอันต่อหนึ่งบท และชื่อผู้ใช้ที่เลือกไว้ (ตั้งแต่บท 14)
+// แถบด้านบน: ลิงก์หนึ่งอันต่อหนึ่งบท และชื่อผู้ใช้ที่เลือกไว้ (ตั้งแต่บท 40)
 export function Nav() {
   const pathname = usePathname();
   const user = useCurrentUser();
