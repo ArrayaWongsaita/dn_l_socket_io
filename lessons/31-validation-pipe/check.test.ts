@@ -24,14 +24,14 @@ it('ตัวอย่าง: math:add บวก 1 กับ 2 ได้ 3', asy
   expect(sum, '\n→ math:add ของ 1 กับ 2 ควรตอบ 3 (ถ้าได้ "ไม่มี ack" ให้ดูชื่อ event)').toBe(3);
 });
 
-exercise(1, 'ValidationPipe ปฏิเสธ body ที่ผิดกฎ', async () => {
+exercise(1, 'StandardSchemaValidationPipe ปฏิเสธ body ที่ผิดกฎ', async () => {
   const wrong = await socket
     .timeout(500)
     .emitWithAck('math:add', { a: 'x', b: 1 })
     .then(() => null, () => 'rejected');
   expect(
     wrong,
-    '\n→ ข้อมูลผิดยังได้คำตอบ: ใส่ ValidationPipe ด้วย @UsePipes(new ValidationPipe())',
+    '\n→ ข้อมูลผิดยังได้คำตอบ: ใส่ pipe ด้วย @UsePipes(new StandardSchemaValidationPipe())',
   ).toBe('rejected');
 
   const sum = await socket.timeout(1000).emitWithAck('math:add', { a: 1, b: 2 }).catch(() => 'ไม่มี ack');
