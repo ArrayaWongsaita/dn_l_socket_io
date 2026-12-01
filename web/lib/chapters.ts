@@ -34,9 +34,9 @@ export const stages = [
     ["27-ack-return", "ack: server ตอบด้วย return"],
     ["28-emit-with-ack", "client ถามแล้วรอคำตอบ"],
     ["29-ack-timeout", "รอ ack ได้ไม่เกินกี่ ms"],
-    ["30-dto", "DTO: กฎของข้อมูลเขียนเป็นคลาส"],
-    ["31-validation-pipe", "ValidationPipe: ด่านตรวจของ gateway"],
-    ["32-ws-exception", "WsException: กฎที่ decorator ตรวจไม่ได้"],
+    ["30-dto", "DTO: กฎของข้อมูลเขียนด้วย zod schema"],
+    ["31-validation-pipe", "StandardSchemaValidationPipe: ด่านตรวจของ gateway"],
+    ["32-ws-exception", "WsException: กฎที่ schema กลางตรวจไม่ได้"],
     ["33-ack-or-error", "client รอทั้ง ack และ error"],
   ] },
   { name: "ช่วง 4 ส่งหาหลายคน", chapters: [
