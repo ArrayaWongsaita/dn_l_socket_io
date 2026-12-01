@@ -1,0 +1,30 @@
+// บท 41: ด่านตรวจตอนต่อ: server.use (ฝั่ง server)
+// ฝึก: server.use, next(error)
+// server.use ลงทะเบียน middleware ที่รันก่อนสายจะต่อเสร็จ
+// เรียก next() เพื่อให้ผ่าน หรือ next(new Error(...)) เพื่อไม่ให้ผ่าน
+// สายที่ไม่ผ่านจะได้ event connect_error แทน connect
+// ให้มาแล้ว: implements OnGatewayInit และ Nest เรียก afterInit(server) ให้
+
+import { Module } from '@nestjs/common';
+import { WebSocketGateway, type OnGatewayInit } from '@nestjs/websockets';
+import type { Server } from 'socket.io';
+import { todo } from '../../kit/todo.ts';
+
+@WebSocketGateway({ namespace: 'lesson41', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+class Lesson41Gateway implements OnGatewayInit {
+  afterInit(server: Server): void {
+    // ตัวอย่าง: middleware ที่พิมพ์ว่า id ของสายมีค่า แล้วผ่านเสมอ
+    server.use((socket, next) => {
+      console.log('ด่านแรกผ่าน:', socket.id.length > 0);
+      next();
+    });
+
+    // ข้อ 1: ให้ผ่านเฉพาะสายที่ส่ง token 'secret' มา ไม่อย่างนั้นให้ไม่ผ่าน
+    // แนวทาง: server.use รับ function (socket, next); เรียก next() เพื่อให้ผ่าน หรือ next(new Error(...)) เพื่อไม่ให้ผ่าน
+    // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
+    todo(1);
+  }
+}
+
+@Module({ providers: [Lesson41Gateway] })
+export default class Lesson41Module {}

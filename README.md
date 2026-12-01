@@ -6,7 +6,7 @@
 ## สิ่งที่ต้องมี
 
 - แนะนำ Node.js สาย 22 (ตั้งแต่ 22.12) และ pnpm 12 ตรวจด้วย `node -v` และ `pnpm -v` ก่อนติดตั้ง
-- PostgreSQL ที่ติดตั้งในเครื่อง (ใช้แค่ตั้งแต่บท 16) เช่น Postgres.app, Homebrew หรือตัวติดตั้งจาก postgresql.org
+- PostgreSQL ที่ติดตั้งในเครื่อง (ใช้แค่ตั้งแต่บท 45) เช่น Postgres.app, Homebrew หรือตัวติดตั้งจาก postgresql.org
 
 ## เริ่มต้น
 
@@ -55,14 +55,16 @@ pnpm check         # รัน check ของทุกบท แล้วตร
 
 บทที่ยังทำไม่เสร็จไม่ทำให้บทอื่นพัง: แต่ละบทมี server ของตัวเอง และ check ของแต่ละบทเปิดแค่ server ของบทนั้น
 
+แต่ละบทมี **ข้อเดียว** และไฟล์ที่ต้องแก้คือไฟล์ที่มีบรรทัด 👉 เท่านั้น ส่วน `page.tsx` กับ `check.test.ts` ไม่ต้องเปิดอ่าน
+
 ## ดูเฉลย
 
 เฉลยอยู่ที่ branch **`solutions`** (โค้ดครบทุกข้อ ไม่มี 👉) ดูได้โดยไม่ต้องสลับ branch แม้กำลังแก้โจทย์อยู่:
 
 ```bash
 git fetch origin
-git show origin/solutions:lessons/01-http-polling/client.ts      # ดูไฟล์เฉลยของบท 01 ทั้งไฟล์
-git diff main origin/solutions -- lessons/05-connect-disconnect   # ดูว่าบท 05 ต่างจากโจทย์ตรงไหน
+git show origin/solutions:lessons/01-fetch/client.ts      # ดูไฟล์เฉลยของบท 01 ทั้งไฟล์
+git diff main origin/solutions -- lessons/19-reconnect   # ดูว่าบท 19 ต่างจากโจทย์ตรงไหน
 ```
 
 เปลี่ยนเลขและชื่อโฟลเดอร์ตามบทที่ต้องการ (ดูตารางด้านล่าง) ถ้าอยากสลับไปทั้ง branch ให้เก็บงานไว้ก่อน:
@@ -79,27 +81,60 @@ git stash pop
 
 | ช่วง | บท | โฟลเดอร์ | ฝึกอะไร |
 |---|---|---|---|
-| 1. ทำไมต้อง real-time | 01 | `01-http-polling` | HTTP request/response และ polling |
-| | 02 | `02-raw-websocket` | `new WebSocket`, `onopen`, `onmessage`, `send` |
-| | 03 | `03-raw-ws-limits` | ส่ง JSON เอง, broadcast เอง, ไม่มี reconnect |
-| 2. รู้จัก Socket.IO | 04 | `04-what-is-socketio` | gateway แรก, `io()`, polling → upgrade |
-| | 05 | `05-connect-disconnect` | `handleConnection`, `handleDisconnect`, reconnect |
-| | 06 | `06-socket-in-react` | `useEffect`, `on`/`off`, cleanup, Strict Mode |
-| 3. ส่งข้อความ | 07 | `07-client-to-server` | `socket.emit`, `@SubscribeMessage` |
-| | 08 | `08-server-to-client` | `client.emit`, `socket.on` |
-| | 09 | `09-acknowledgement` | return ค่า, `emitWithAck` |
-| | 10 | `10-validation-errors` | DTO, `ValidationPipe`, `WsException` |
-| 4. ส่งหาหลายคน | 11 | `11-broadcast` | `server.emit`, `client.broadcast.emit` |
-| | 12 | `12-rooms` | `join`, `leave`, `to(room).emit` |
-| | 13 | `13-namespaces` | แยกช่องทางบน server เดียว |
-| 5. แชทจริง | 14 | `14-handshake-auth` | `auth`, `server.use`, `socket.data` |
-| | 15 | `15-chat-rooms` | ห้องแชทพร้อม ack |
-| | 16 | `16-chat-history` | บันทึกด้วย Prisma, ดึงประวัติ |
-| | 17 | `17-members-reconnect` | `fetchSockets`, `disconnecting`, rejoin |
+| 1. ทำไมต้อง real-time | 01 | `01-fetch` | fetch, await response.json(), GET /time |
+|  | 02 | `02-polling` | setInterval, clearInterval, ราคาของ polling |
+|  | 03 | `03-ws-open` | new WebSocket, onopen, readyState |
+|  | 04 | `04-ws-send` | send, onmessage, close |
+|  | 05 | `05-ws-server` | WebSocketServer, on('connection'), send |
+|  | 06 | `06-ws-json` | JSON.stringify, JSON.parse, ฟิลด์ type |
+|  | 07 | `07-ws-broadcast` | wss.clients, readyState OPEN |
+|  | 08 | `08-ws-reconnect` | onclose, ต่อใหม่ด้วยมือ |
+| 2. รู้จัก Socket.IO | 09 | `09-what-is-socketio` | ชั้น Engine.IO, polling ก่อน, fetch ไปที่ /socket.io |
+|  | 10 | `10-gateway` | @WebSocketGateway, namespace, @Module providers |
+|  | 11 | `11-subscribe-message` | @SubscribeMessage, return |
+|  | 12 | `12-io-connect` | io(), ที่อยู่ = url + namespace |
+|  | 13 | `13-connect-id` | once('connect'), socket.id |
+|  | 14 | `14-transports` | socket.io.engine, transport.name, once('upgrade') |
+|  | 15 | `15-handle-connection` | handleConnection, OnGatewayConnection |
+|  | 16 | `16-handle-disconnect` | handleDisconnect, OnGatewayDisconnect |
+|  | 17 | `17-disconnect-reason` | on('disconnect', reason) |
+|  | 18 | `18-server-disconnect` | client.disconnect(), @ConnectedSocket |
+|  | 19 | `19-reconnect` | reconnection, manager.on('reconnect_attempt') |
+|  | 20 | `20-socket-in-store` | autoConnect: false, socket.connect(), zustand store |
+|  | 21 | `21-on-off` | socket.on, socket.off(handler) |
+|  | 22 | `22-effect-strict-mode` | useEffect, cleanup |
+| 3. ส่งข้อความ | 23 | `23-emit` | socket.emit |
+|  | 24 | `24-message-body` | @MessageBody |
+|  | 25 | `25-client-emit` | client.emit |
+|  | 26 | `26-socket-on` | socket.on |
+|  | 27 | `27-ack-return` | return เป็นคำตอบของคำถามนั้น |
+|  | 28 | `28-emit-with-ack` | emitWithAck |
+|  | 29 | `29-ack-timeout` | socket.timeout(ms), ackTimeout |
+|  | 30 | `30-dto` | class-validator decorators |
+|  | 31 | `31-validation-pipe` | @UsePipes(ValidationPipe) |
+|  | 32 | `32-ws-exception` | WsException |
+|  | 33 | `33-ack-or-error` | emitWithAck catch, event exception |
+| 4. ส่งหาหลายคน | 34 | `34-server-emit` | @WebSocketServer, server.emit |
+|  | 35 | `35-broadcast` | client.broadcast.emit |
+|  | 36 | `36-join-leave` | client.join, client.leave |
+|  | 37 | `37-to-room` | server.to(room).emit |
+|  | 38 | `38-namespace-option` | namespace option ของ gateway |
+|  | 39 | `39-multi-namespace` | io(url/ns), ที่อยู่ของแต่ละช่อง |
+| 5. แชทจริง | 40 | `40-auth-option` | io auth option, socket.handshake.auth |
+|  | 41 | `41-server-use` | server.use, next(error) |
+|  | 42 | `42-socket-data` | socket.data, on('connect_error') |
+|  | 43 | `43-room-join` | room:join, ack ของห้อง |
+|  | 44 | `44-chat-send` | chat:send, to(room).emit |
+|  | 45 | `45-chat-save` | prisma.message.create |
+|  | 46 | `46-chat-history-rest` | @Get, @Param, @Query, prisma.message.findMany |
+|  | 47 | `47-chat-history-page` | fetch ประวัติ แล้วรวมกับ chat:message |
+|  | 48 | `48-chat-members` | fetchSockets, server.in |
+|  | 49 | `49-chat-disconnecting` | disconnecting, socket.rooms |
+|  | 50 | `50-chat-rejoin` | rejoin เมื่อ connect อีกครั้ง |
 
 สรุปคำสั่งทั้งหมดในหน้าเดียว: [docs/cheatsheet.md](docs/cheatsheet.md)
 
-## ก่อนบท 16: ฐานข้อมูล
+## ก่อนบท 45: ฐานข้อมูล
 
 เปิด Postgres ในเครื่อง แล้วแก้ `DATABASE_URL` ใน `.env` ให้เป็น user และรหัสผ่านของเครื่องคุณ (ฐานข้อมูล `socket_io_basic` ไม่ต้องสร้างเอง)
 
