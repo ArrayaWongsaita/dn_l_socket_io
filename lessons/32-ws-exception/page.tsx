@@ -8,7 +8,7 @@ export default function WsExceptionLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">32. WsException: กฎที่ decorator ตรวจไม่ได้</h1>
+      <h1 className="text-2xl font-semibold">32. WsException: กฎที่ schema กลางตรวจไม่ได้</h1>
       <p>บทนี้ฝึกฝั่ง server: รัน <code>pnpm chapter 32</code></p>
       <p><code>{API_URL}{namespace}</code></p>
     </div>
