@@ -1,6 +1,6 @@
-// บท 48: ใครอยู่ในห้อง (ฝั่ง server)
+// บท 49: ใครอยู่ในห้อง (ฝั่ง server)
 // ฝึก: server.in(room).fetchSockets()
-// ให้มาแล้ว: room:join (บท 43) และชื่อจาก handshake.auth.name (บท 42)
+// ให้มาแล้ว: room:join (บท 44) และชื่อจาก handshake.auth.name (บท 43)
 // แต่ละ socket เก็บชื่อของตัวเองไว้ใน socket.data.name
 // ห้องหนึ่งมีหลาย socket; server ถามได้ว่าห้องนั้นมี socket ไหนอยู่บ้าง
 // ตัวอย่าง: room:count นับ socket ทุกตัวที่ต่ออยู่
@@ -10,7 +10,7 @@ import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, WebSo
 import type { Namespace, Socket } from 'socket.io';
 import { todo } from '../../kit/todo.ts';
 
-@WebSocketGateway({ namespace: 'lesson48', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson49', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class ChatGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Namespace;
 
@@ -42,4 +42,4 @@ class ChatGateway implements OnGatewayConnection {
 }
 
 @Module({ providers: [ChatGateway] })
-export default class Lesson48Module {}
+export default class Lesson49Module {}

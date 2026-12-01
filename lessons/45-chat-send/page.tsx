@@ -34,7 +34,7 @@ export default function ChatSendLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">44. ส่งข้อความเข้าห้อง</h1>
+      <h1 className="text-2xl font-semibold">45. ส่งข้อความเข้าห้อง</h1>
       <p>chat:send ส่งข้อความเข้าห้องที่ระบุ คนที่อยู่ในห้องเดียวกันจึงได้รับ chat:message (เปิดสองแท็บด้วยชื่อคนละชื่อ)</p>
       <div className="flex flex-wrap gap-2">
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อเล่น" className={input} />

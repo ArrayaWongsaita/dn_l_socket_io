@@ -1,6 +1,6 @@
-// บท 47: ประวัติรวมกับข้อความสด (ฝั่ง client)
+// บท 48: ประวัติรวมกับข้อความสด (ฝั่ง client)
 // ฝึก: fetch ประวัติแล้วรวมเข้ากับ chat:message
-// ให้มาแล้ว: fetch + response.json() (บท 01), store (บท 20), socket.on (บท 26) และ REST ประวัติ (บท 46)
+// ให้มาแล้ว: fetch + response.json() (บท 01), store (บท 20), socket.on (บท 26) และ REST ประวัติ (บท 47)
 // ประวัติมาจากใหม่ไปเก่า; ข้อความสดที่มาก่อนต้องอยู่ต่อท้าย ไม่ใช่ถูกแทนที่
 // ตัวอย่าง: ฟัง chat:message แล้วต่อท้าย messages
 
@@ -25,7 +25,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
 
   connect: (url, name) => {
     get().socket?.disconnect();
-    const socket = io(`${url}/lesson47`, { auth: { name }, reconnection: false });
+    const socket = io(`${url}/lesson48`, { auth: { name }, reconnection: false });
     // ตัวอย่าง: ข้อความสดต่อท้ายรายการ
     socket.on('chat:message', (message: Message) => set((s) => ({ messages: [...s.messages, message] })));
     set({ socket });

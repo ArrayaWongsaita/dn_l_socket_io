@@ -6,7 +6,7 @@ import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { useLesson } from "./client.ts";
 
-// บท 48: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// บท 49: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // กดปุ่มแล้วถาม server ว่าห้องนี้มีใครอยู่; รายชื่อมาจาก fetchSockets ฝั่ง server
 export default function ChatMembersLesson() {
   const socket = useLesson((state) => state.socket);
@@ -36,7 +36,7 @@ export default function ChatMembersLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">48. ใครอยู่ในห้อง</h1>
+      <h1 className="text-2xl font-semibold">49. ใครอยู่ในห้อง</h1>
       <p>เข้าห้องก่อน แล้วถาม server ว่าห้องนี้มีใครอยู่ (เปิดสองแท็บด้วยชื่อคนละชื่อ แล้วเข้าห้องเดียวกัน)</p>
       <div className="flex flex-wrap gap-2">
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อเล่น" className={input} />

@@ -24,7 +24,7 @@ export default function ServerUseLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">41. ด่านตรวจตอนต่อ: server.use</h1>
+      <h1 className="text-2xl font-semibold">42. ด่านตรวจตอนต่อ: server.use</h1>
       <p>middleware ตรวจ token ก่อนสายจะต่อเสร็จ สายที่ไม่ผ่านไม่ได้ event connect</p>
       <div className="flex flex-wrap gap-2">
         <input

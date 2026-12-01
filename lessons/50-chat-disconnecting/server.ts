@@ -1,6 +1,6 @@
-// บท 49: รู้ห้องก่อนสายหลุด (ฝั่ง server)
+// บท 50: รู้ห้องก่อนสายหลุด (ฝั่ง server)
 // ฝึก: disconnecting, socket.rooms
-// ให้มาแล้ว: room:join (บท 43) และชื่อจาก handshake.auth.name (บท 42)
+// ให้มาแล้ว: room:join (บท 44) และชื่อจาก handshake.auth.name (บท 43)
 // ตอน 'disconnecting' ห้องของ socket ยังอยู่ครบ; ตอน disconnect ห้องว่างแล้ว
 // ทุก socket อยู่ในห้องชื่อ id ของตัวเองเสมอ
 // ตัวอย่าง: handleDisconnect พิมพ์ชื่อกับจำนวนห้องที่เหลือ (0)
@@ -10,7 +10,7 @@ import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway, type 
 import type { Socket } from 'socket.io';
 import { todo } from '../../kit/todo.ts';
 
-@WebSocketGateway({ namespace: 'lesson49', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson50', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   handleConnection(client: Socket): void {
     client.data.name = client.handshake.auth.name;
@@ -36,4 +36,4 @@ class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 }
 
 @Module({ providers: [ChatGateway] })
-export default class Lesson49Module {}
+export default class Lesson50Module {}

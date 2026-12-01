@@ -1,4 +1,4 @@
-// บท 40: ส่งชื่อไปกับ handshake (ฝั่ง client)
+// บท 41: ส่งชื่อไปกับ handshake (ฝั่ง client)
 // ฝึก: auth option ของ io()
 // io() รับ option เป็น argument ตัวที่สอง
 // auth คือ option ที่ส่งข้อมูลไปกับ handshake ตอนต่อ
@@ -19,7 +19,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
   socket: null,
 
   // ตัวอย่าง: ส่งชื่อ 'x' ไปกับ handshake
-  openExample: (url) => io(`${url}/lesson40`, { auth: { name: 'x' }, reconnection: false }),
+  openExample: (url) => io(`${url}/lesson41`, { auth: { name: 'x' }, reconnection: false }),
 
   connect: (url, name) => {
     get().socket?.disconnect();
@@ -27,7 +27,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
     // แนวทาง: io รับ option ตัวที่สอง; ชื่อ option ที่ส่งข้อมูลไปกับ handshake คือ auth
     // 👉 ลบ todo(1) แล้วเขียนคำตอบแทน
     todo(1);
-    set({ socket: io(`${url}/lesson40`, { reconnection: false }) });
+    set({ socket: io(`${url}/lesson41`, { reconnection: false }) });
     void name;
   },
 

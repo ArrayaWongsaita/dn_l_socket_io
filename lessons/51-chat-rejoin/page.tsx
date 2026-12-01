@@ -6,7 +6,7 @@ import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
 import { useLesson } from "./client.ts";
 
-// บท 50: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
+// บท 51: หน้าเว็บของบท (ไม่ต้องแก้ไฟล์นี้)
 // เข้าห้อง general แล้วกด "ทำให้หลุด (engine.close)": Socket.IO ต่อใหม่เอง และ client กลับเข้าห้องเดิม
 export default function ChatRejoinLesson() {
   const socket = useLesson((state) => state.socket);
@@ -37,7 +37,7 @@ export default function ChatRejoinLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">50. กลับมาเข้าห้องเดิมหลัง reconnect</h1>
+      <h1 className="text-2xl font-semibold">51. กลับมาเข้าห้องเดิมหลัง reconnect</h1>
       <p>เข้าห้องก่อน แล้วกด "ทำให้หลุด": Socket.IO ต่อใหม่เอง และ client กลับเข้าห้องเดิมให้ (เปิดสองแท็บด้วยชื่อคนละชื่อ)</p>
       <div className="flex flex-wrap gap-2">
         <input value={name} onChange={(event) => setName(event.target.value)} placeholder="ชื่อเล่น" className={inputClass} />

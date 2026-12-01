@@ -1,1 +1,1 @@
-export { default } from "@lessons/46-chat-history-rest/page";
+export { default } from "@lessons/47-chat-history-rest/page";

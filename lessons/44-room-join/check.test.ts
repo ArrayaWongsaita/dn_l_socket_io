@@ -1,17 +1,17 @@
-// check ของบท 43 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 44 (ไม่ต้องแก้ไฟล์นี้)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson43Module from './server.ts';
+import Lesson44Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 
 beforeEach(async () => {
-  server = await startLesson(Lesson43Module);
+  server = await startLesson(Lesson44Module);
   useLesson.getState().connect(server.url, 'dao');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson43 ด้วยชื่อ dao').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson44 ด้วยชื่อ dao').toBe(true);
   }, { timeout: 4000 });
 });
 

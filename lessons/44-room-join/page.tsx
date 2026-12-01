@@ -28,7 +28,7 @@ export default function RoomJoinLesson() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">43. เข้าห้องแชทพร้อม ack</h1>
+      <h1 className="text-2xl font-semibold">44. เข้าห้องแชทพร้อม ack</h1>
       <p>room:join พาแท็บนี้เข้าห้อง แล้ว server ตอบ ack ว่าเข้าสำเร็จหรือไม่</p>
       <div className="flex flex-wrap gap-2">
         <input

@@ -1,1 +1,1 @@
-export { default } from "@lessons/40-auth-option/page";
+export { default } from "@lessons/41-auth-option/page";

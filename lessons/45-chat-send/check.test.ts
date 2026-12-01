@@ -1,18 +1,18 @@
-// check ของบท 44 (ไม่ต้องแก้ไฟล์นี้)
+// check ของบท 45 (ไม่ต้องแก้ไฟล์นี้)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { collect, connectTo, exercises, sleep, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson44Module from './server.ts';
+import Lesson45Module from './server.ts';
 
 const exercise = exercises(import.meta.url, ['server.ts']);
 let server: Awaited<ReturnType<typeof startLesson>>;
 const peers: Awaited<ReturnType<typeof connectTo>>[] = [];
 
 beforeEach(async () => {
-  server = await startLesson(Lesson44Module);
+  server = await startLesson(Lesson45Module);
   useLesson.getState().connect(server.url, 'a');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson44 ด้วยชื่อ a').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson45 ด้วยชื่อ a').toBe(true);
   }, { timeout: 4000 });
 });
 
@@ -36,8 +36,8 @@ it('ตัวอย่าง: เข้าห้อง general แล้ว who 
 
 exercise(1, 'ส่งข้อความให้ทุกคนในห้อง', async () => {
   const { socket: a, join, send } = useLesson.getState();
-  const b = await connectTo(server.url, '/lesson44', undefined, { name: 'b' });
-  const c = await connectTo(server.url, '/lesson44', undefined, { name: 'c' });
+  const b = await connectTo(server.url, '/lesson45', undefined, { name: 'b' });
+  const c = await connectTo(server.url, '/lesson45', undefined, { name: 'c' });
   peers.push(b, c);
 
   const aMessages = collect<{ from: string; text: string }>(a!, 'chat:message');

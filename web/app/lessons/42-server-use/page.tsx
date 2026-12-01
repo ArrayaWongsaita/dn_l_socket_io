@@ -1,1 +1,1 @@
-export { default } from "@lessons/41-server-use/page";
+export { default } from "@lessons/42-server-use/page";

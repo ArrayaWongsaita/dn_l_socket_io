@@ -1,9 +1,9 @@
-// check ของบท 47 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 47
+// check ของบท 48 (ไม่ต้องแก้ไฟล์นี้)   รันด้วย: pnpm chapter 48
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 import { exercises, startLesson } from '../../kit/check.ts';
 import { useLesson } from './client.ts';
-import Lesson47Module, { ChatGateway } from './server.ts';
+import Lesson48Module, { ChatGateway } from './server.ts';
 
 const exercise = exercises(import.meta.url, ['client.ts']);
 const RUN = `${process.pid}-${Date.now()}`;
@@ -15,7 +15,7 @@ let prisma: PrismaService;
 let gateway: ChatGateway;
 
 beforeAll(async () => {
-  server = await startLesson(Lesson47Module);
+  server = await startLesson(Lesson48Module);
   prisma = server.app.get(PrismaService);
   gateway = server.app.get(ChatGateway);
 });
@@ -31,7 +31,7 @@ beforeEach(async () => {
 
   useLesson.getState().connect(server.url, 'a');
   await vi.waitFor(() => {
-    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson47 ด้วยชื่อ a').toBe(true);
+    expect(useLesson.getState().socket?.connected, '\n→ client ควรต่อเข้า namespace /lesson48 ด้วยชื่อ a').toBe(true);
   }, { timeout: 4000 });
   const ack = await useLesson.getState().join(room).catch(() => undefined);
   expect(ack, '\n→ room:join (ให้มาแล้ว) ควรตอบ { ok: true, room } ภายใน 4 วินาที').toEqual({ ok: true, room });
@@ -55,7 +55,7 @@ it('ตัวอย่าง: chat:message ที่มาก่อนถูก�
   await vi.waitFor(() => {
     expect(
       useLesson.getState().messages,
-      '\n→ ฟัง chat:message แล้วเก็บข้อความที่ได้ลง messages (บท 26): ต่อเข้า /lesson47 ให้เสร็จก่อน',
+      '\n→ ฟัง chat:message แล้วเก็บข้อความที่ได้ลง messages (บท 26): ต่อเข้า /lesson48 ให้เสร็จก่อน',
     ).toEqual([live]);
   }, { timeout: 4000 });
   console.log('chat:message ได้:', useLesson.getState().messages);
@@ -73,7 +73,7 @@ exercise(1, 'ต่อประวัติหน้าข้อความส�
   const failure = await useLesson.getState().loadHistory(server.url, room).then(() => '', (reason: unknown) => String(reason));
   expect(
     failure,
-    '\n→ loadHistory ต้องจบได้: ตรวจ path ของ fetch ว่าเป็น /lesson47/rooms/<ห้อง>/messages และอ่าน response.json()',
+    '\n→ loadHistory ต้องจบได้: ตรวจ path ของ fetch ว่าเป็น /lesson48/rooms/<ห้อง>/messages และอ่าน response.json()',
   ).toBe('');
 
   const messages = useLesson.getState().messages;

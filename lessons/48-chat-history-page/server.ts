@@ -1,5 +1,5 @@
-// บท 47: ประวัติรวมกับข้อความสด (ฝั่ง server)
-// ให้มาแล้ว: gateway แชท (บท 44–45) ที่บันทึกข้อความและส่ง chat:message และ REST ประวัติ (บท 46)
+// บท 48: ประวัติรวมกับข้อความสด (ฝั่ง server)
+// ให้มาแล้ว: gateway แชท (บท 45–45) ที่บันทึกข้อความและส่ง chat:message และ REST ประวัติ (บท 47)
 // บทนี้ฝั่ง server ไม่มีอะไรใหม่: client ขอประวัติทาง REST แล้วรวมกับ chat:message เอง
 // gateway ส่ง { from, text }; REST ตอบประวัติของห้องเป็น { from, text } เรียงใหม่ไปเก่า
 
@@ -9,7 +9,7 @@ import type { Namespace, Socket } from 'socket.io';
 import { PrismaModule } from '../../api/prisma-service/prisma.module.ts';
 import { PrismaService } from '../../api/prisma-service/prisma.service.ts';
 
-@WebSocketGateway({ namespace: 'lesson47', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
+@WebSocketGateway({ namespace: 'lesson48', cors: { origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000' } })
 export class ChatGateway implements OnGatewayConnection {
   @WebSocketServer() server!: Namespace;
 
@@ -39,7 +39,7 @@ export class ChatGateway implements OnGatewayConnection {
   }
 }
 
-@Controller('lesson47')
+@Controller('lesson48')
 export class HistoryController {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -56,4 +56,4 @@ export class HistoryController {
 }
 
 @Module({ imports: [PrismaModule], controllers: [HistoryController], providers: [ChatGateway] })
-export default class Lesson47Module {}
+export default class Lesson48Module {}

@@ -1,4 +1,4 @@
-// บท 39: ต่อหลายช่องในสายเดียว (ฝั่ง client)
+// บท 40: ต่อหลายช่องในสายเดียว (ฝั่ง client)
 // ฝึก: io() สองครั้งกับ url เดียวกัน คนละ namespace
 // หนึ่งหน้าต่อได้หลาย namespace พร้อมกัน
 // socket ที่ชี้ server เดียวกันใช้ Manager ร่วมกัน (สายเดียว)
@@ -23,7 +23,7 @@ export const useLesson = create<LessonState>()((set, get) => ({
 
   // ตัวอย่าง: เปิดช่อง news ที่ url
   connectBoth: (url) => {
-    const news = io(`${url}/lesson39`, { reconnection: false });
+    const news = io(`${url}/lesson40`, { reconnection: false });
     set({ news });
     // ข้อ 1: เปิดช่อง sports จาก url เดียวกัน แล้วเก็บ socket ไว้ใน state sports
     // แนวทาง: ที่อยู่ต่างกันที่ชื่อ namespace ท้าย url; เรียก io() อีกครั้งกับ url เดิม
