@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { EventLog } from "@/components/event-log";
 import { API_URL } from "@/lib/config";
 import { useSocketLog } from "@/lib/use-socket-log";
+import { useSocketToast } from "@/lib/use-socket-toast";
 import { useLesson } from "./client.ts";
 
 export default function BroadcastLesson() {
   const socket = useLesson((state) => state.socket);
   const [count, setCount] = useState<number | string>("—");
   const { entries, clear } = useSocketLog(socket);
+  useSocketToast(socket, ["shout", "shout:notice"]);
   const button = "rounded bg-indigo-600 px-3 py-1 text-white disabled:opacity-50";
 
   useEffect(() => {
